@@ -51,6 +51,7 @@ COPY --chown=appuser:appgroup reposcore_utils.py reposcore_utils.py
 COPY --chown=appuser:appgroup scoring_engine.py scoring_engine.py
 COPY --chown=appuser:appgroup license_checker.py license_checker.py
 COPY --chown=appuser:appgroup security_scanner.py security_scanner.py
+COPY --chown=appuser:appgroup security_utils.py security_utils.py
 COPY --chown=appuser:appgroup trends_analyzer.py trends_analyzer.py
 COPY --chown=appuser:appgroup report_generator.py report_generator.py
 COPY --chown=appuser:appgroup cache_layer.py cache_layer.py

@@ -45,10 +45,10 @@ ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /app
 
 # Copy application code
-COPY --chown=appuser:appgroup app.py reposcore_utils.py scoring_engine.py license_checker.py
-COPY --chown=appuser:appgroup security_scanner.py trends_analyzer.py report_generator.py
-COPY --chown=appuser:appgroup cache_layer.py badge_generator.py ai_review.py
-COPY --chown=appuser:appgroup api_server.py
+COPY --chown=appuser:appgroup app.py reposcore_utils.py scoring_engine.py license_checker.py ./
+COPY --chown=appuser:appgroup security_scanner.py security_utils.py trends_analyzer.py report_generator.py ./
+COPY --chown=appuser:appgroup cache_layer.py badge_generator.py ai_review.py ./
+COPY --chown=appuser:appgroup api_server.py ./
 COPY --chown=appuser:appgroup models/ models/
 COPY --chown=appuser:appgroup .streamlit/ .streamlit/
 
