@@ -46,17 +46,17 @@ st.markdown(
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-    --bg-app: #0A0A0B;
-    --bg-surface: #111113;
-    --bg-subtle: #18181B;
-    --border-hairline: #27272A;
-    --border-row: #1F1F23;
-    --text-primary: #FAFAFA;
-    --text-secondary: #A1A1AA;
-    --text-muted: #71717A;
-    --accent-green: #22C55E;
-    --accent-amber: #F59E0B;
-    --accent-red: #EF4444;
+    --bg-app: #121418;
+    --bg-surface: #181B21;
+    --bg-subtle: #1F242D;
+    --border-hairline: #2A303C;
+    --border-row: #222732;
+    --text-primary: #E2E6ED;
+    --text-secondary: #9AA4B2;
+    --text-muted: #6E7887;
+    --accent-green: #34B37E;
+    --accent-amber: #D99B38;
+    --accent-red: #DC6060;
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -151,8 +151,8 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
     box-shadow: none !important;
 }
 [data-testid="stTextInput"] input {
-    background-color: #111113 !important;
-    border: 1px solid #27272A !important;
+    background-color: #181B21 !important;
+    border: 1px solid #2A303C !important;
     border-radius: 6px !important;
     color: var(--text-primary) !important;
     font-family: var(--font-mono) !important;
@@ -161,33 +161,41 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
     box-shadow: none !important;
 }
 [data-testid="stTextInput"] input:focus {
-    background-color: #111113 !important;
-    border: 1px solid #52525B !important;
+    background-color: #181B21 !important;
+    border: 1px solid #5B8DEF !important;
     box-shadow: none !important;
     outline: none !important;
 }
 [data-testid="stTextInput"] input:-webkit-autofill,
 [data-testid="stTextInput"] input:-webkit-autofill:hover,
 [data-testid="stTextInput"] input:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 1000px #111113 inset !important;
-    -webkit-text-fill-color: #FAFAFA !important;
-    border: 1px solid #27272A !important;
+    -webkit-box-shadow: 0 0 0 1000px #181B21 inset !important;
+    -webkit-text-fill-color: #E2E6ED !important;
+    border: 1px solid #2A303C !important;
 }
 
 button[kind="primary"] {
-    background-color: #FAFAFA !important;
-    color: #09090B !important;
-    border: 1px solid #FAFAFA !important;
+    background-color: #3B6FD8 !important;
+    color: #F3F6FA !important;
+    border: 1px solid #3B6FD8 !important;
     border-radius: 6px !important;
     font-weight: 600 !important;
     font-size: 13px !important;
     min-height: 38px !important;
-    transition: background-color 0.15s ease !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease !important;
 }
 button[kind="primary"]:hover {
-    background-color: #E4E4E7 !important;
-    border-color: #E4E4E7 !important;
-    color: #09090B !important;
+    background-color: #4A7DE3 !important;
+    border-color: #4A7DE3 !important;
+    color: #F3F6FA !important;
+}
+
+[data-testid="stSlider"] [role="slider"] {
+    background-color: #5B8DEF !important;
+    border-color: #5B8DEF !important;
+}
+[data-testid="stSlider"] [data-baseweb="slider"] > div > div > div {
+    background-color: #5B8DEF !important;
 }
 
 button[kind="secondary"] {
@@ -407,7 +415,7 @@ button[kind="secondary"]:hover {
 }
 .stTabs [aria-selected="true"] {
     color: var(--text-primary) !important;
-    border-bottom: 2px solid #FAFAFA !important;
+    border-bottom: 2px solid #CBD5E1 !important;
 }
 .stTabs [data-baseweb="tab-highlight"],
 .stTabs [data-baseweb="tab-border"] {
@@ -458,8 +466,8 @@ button[kind="secondary"]:hover {
     font-family: var(--font-mono);
     font-size: 11px;
     color: var(--accent-green);
-    background: rgba(34, 197, 94, 0.08);
-    border: 1px solid rgba(34, 197, 94, 0.25);
+    background: rgba(52, 179, 126, 0.10);
+    border: 1px solid rgba(52, 179, 126, 0.28);
     border-radius: 6px;
     padding: 2px 8px;
 }
@@ -603,7 +611,7 @@ button[kind="secondary"]:hover {
 .rs-editorial-body {
     font-size: 14.5px;
     line-height: 1.65;
-    color: #D4D4D8;
+    color: #CBD5E1;
 }
 .rs-editorial-h {
     font-size: 14px;
@@ -713,7 +721,7 @@ def render_top_bar() -> None:
 
 def render_component_bar_html(label: str, value: float, max_value: int = 100) -> str:
     pct = max(0.0, min(1.0, value / max_value))
-    color = "#22C55E" if pct >= 0.7 else "#F59E0B" if pct >= 0.4 else "#EF4444"
+    color = "#34B37E" if pct >= 0.7 else "#D99B38" if pct >= 0.4 else "#DC6060"
     return (
         f'<div class="rs-dim-row">'
         f'<div class="rs-dim-head"><span class="rs-dim-label">{_esc(label)}</span>'
@@ -1172,9 +1180,9 @@ if st.session_state.prediction_data is not None:
     meta_parts.append(_esc(lic_spdx))
     meta_parts.append(f"Updated {int(last_commit_days)}d ago")
     meta_line = " &middot; ".join(meta_parts)
-    dot_color = "#22C55E" if prediction == 1 else "#EF4444"
+    dot_color = "#34B37E" if prediction == 1 else "#DC6060"
     status_label = "High Quality" if prediction == 1 else "Low Quality / Unmaintained"
-    bar_color = "#22C55E" if probability >= 0.7 else "#F59E0B" if probability >= threshold else "#EF4444"
+    bar_color = "#34B37E" if probability >= 0.7 else "#D99B38" if probability >= threshold else "#DC6060"
 
     render_html(
         f"""
@@ -1330,7 +1338,7 @@ if st.session_state.prediction_data is not None:
     </div>
     <div class="rs-eq-cell">
         <div class="rs-kpi-label">Feature Shift</div>
-        <div class="rs-kpi-val" style="color:{'#22C55E' if shift >= 0 else '#EF4444'};">{shift:+.1%}</div>
+        <div class="rs-kpi-val" style="color:{'#34B37E' if shift >= 0 else '#DC6060'};">{shift:+.1%}</div>
     </div>
     <div class="rs-eq-cell">
         <div class="rs-kpi-label">Final Prediction</div>
@@ -1351,12 +1359,12 @@ if st.session_state.prediction_data is not None:
                     width_pct = min(100.0, (abs(val) / max_abs) * 100.0)
                     if val >= 0:
                         neg_bar = ""
-                        pos_bar = f'<div style="width:{width_pct:.1f}%;height:8px;background:#22C55E;border-radius:0 3px 3px 0;"></div>'
-                        val_color = "#22C55E"
+                        pos_bar = f'<div style="width:{width_pct:.1f}%;height:8px;background:#34B37E;border-radius:0 3px 3px 0;"></div>'
+                        val_color = "#34B37E"
                     else:
-                        neg_bar = f'<div style="width:{width_pct:.1f}%;height:8px;background:#EF4444;border-radius:3px 0 0 3px;"></div>'
+                        neg_bar = f'<div style="width:{width_pct:.1f}%;height:8px;background:#DC6060;border-radius:3px 0 0 3px;"></div>'
                         pos_bar = ""
-                        val_color = "#EF4444"
+                        val_color = "#DC6060"
                     shap_rows_html.append(
                         f'<div class="rs-shap-row">'
                         f'<div class="rs-shap-name" title="{_esc(row["feature"])}">{_esc(row["feature"])}</div>'
@@ -1492,11 +1500,11 @@ if st.session_state.prediction_data is not None:
     </div>
     <div class="rs-stat-cell">
         <div class="rs-kpi-label">Critical</div>
-        <div class="rs-kpi-val" style="color:{'#EF4444' if scan_result.critical_count > 0 else 'var(--text-primary)'};">{scan_result.critical_count}</div>
+        <div class="rs-kpi-val" style="color:{'#DC6060' if scan_result.critical_count > 0 else 'var(--text-primary)'};">{scan_result.critical_count}</div>
     </div>
     <div class="rs-stat-cell">
         <div class="rs-kpi-label">High</div>
-        <div class="rs-kpi-val" style="color:{'#F59E0B' if scan_result.high_count > 0 else 'var(--text-primary)'};">{scan_result.high_count}</div>
+        <div class="rs-kpi-val" style="color:{'#D99B38' if scan_result.high_count > 0 else 'var(--text-primary)'};">{scan_result.high_count}</div>
     </div>
     <div class="rs-stat-cell">
         <div class="rs-kpi-label">Medium</div>

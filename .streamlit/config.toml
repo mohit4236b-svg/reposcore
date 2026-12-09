@@ -15,10 +15,10 @@ serverAddress = "localhost"
 gatherUsageStats = false
 
 [theme]
-primaryColor = "#FAFAFA"
-backgroundColor = "#0A0A0B"
-secondaryBackgroundColor = "#111113"
-textColor = "#FAFAFA"
+primaryColor = "#5B8DEF"
+backgroundColor = "#121418"
+secondaryBackgroundColor = "#181B21"
+textColor = "#E2E6ED"
 font = "sans serif"
 
 [runner]
