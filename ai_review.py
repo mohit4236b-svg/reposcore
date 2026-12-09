@@ -159,6 +159,13 @@ def generate_nvidia_review(readme_content: str, features: dict, prediction: int,
     except ValueError:
         max_tokens = 10000
 
+    try:
+        api_timeout = float(os.getenv("AI_REVIEW_TIMEOUT", "90"))
+    except ValueError:
+        api_timeout = 90.0
+
+    model_name = os.getenv("AI_REVIEW_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
+
     max_retries = 2
     for attempt in range(max_retries + 1):
         try:
@@ -166,10 +173,10 @@ def generate_nvidia_review(readme_content: str, features: dict, prediction: int,
             client = OpenAI(
                 base_url="https://integrate.api.nvidia.com/v1",
                 api_key=api_key,
-                timeout=30,
+                timeout=api_timeout,
             )
             resp = client.chat.completions.create(
-                model="nvidia/nemotron-3-ultra-550b-a55b",
+                model=model_name,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.3,
                 max_tokens=max_tokens,
@@ -315,6 +322,12 @@ def format_ai_review_for_display(ai_review_result: dict) -> str:
         review = '\n'.join(formatted_lines)
         return f"**AI Review** (via {prov})\n\n{review}"
     elif ai_review_result.get("status") == "skipped":
-        return f"*AI review skipped: {ai_review_result.get('review', '')}*"
+        msg = ai_review_result.get('review', '')
+        if msg.lower().startswith("ai review skipped:"):
+            return f"*{msg}*"
+        return f"*AI review skipped: {msg}*"
     else:
-        return f"*AI review unavailable: {ai_review_result.get('review', '')}*"
+        msg = ai_review_result.get('review', '')
+        if msg.lower().startswith("ai review unavailable:"):
+            return f"*{msg}*"
+        return f"*AI review unavailable: {msg}*"

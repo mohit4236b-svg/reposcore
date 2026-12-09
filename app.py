@@ -394,6 +394,7 @@ if st.session_state.prediction_data is not None:
                     with st.container(border=True):
                         st.markdown(format_ai_review_for_display(ai_result))
                 else:
+                    _cached_ai_review.clear()
                     st.error(format_ai_review_for_display(ai_result))
             except Exception as err:
                 st.error(f"AI review unavailable: {str(err)}")
