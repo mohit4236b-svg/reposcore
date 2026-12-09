@@ -1,4 +1,4 @@
-﻿"""
+"""
 Security vulnerability scanner for repository dependencies.
 Uses pip-audit and Safety API to detect known CVEs in requirements.txt, package.json, etc.
 """
