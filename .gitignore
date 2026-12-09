@@ -48,3 +48,6 @@ models/tfidf_vectorizer.pkl
 .idea/
 *.swp
 *.swo
+
+# Secrets
+.streamlit/secrets.toml
