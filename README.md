@@ -260,7 +260,7 @@ Two existing projects are worth comparing against directly:
 - **[`ossf/criticality_score`](https://github.com/ossf/criticality_score)** (Google/OpenSSF) scores OSS project *criticality* — a related but different question ("how important/depended-upon is this project" rather than "is this well-built") — using a transparent weighted formula over signals like contributor count, commit frequency, and dependency usage, with per-signal weights and thresholds you can override via a config file. It publishes its scored dataset (CSV + BigQuery) for thousands of repos and ships as a Go CLI. RepoScore's equivalent of that transparency is the SHAP breakdown per prediction — but a formula's weights are inspectable *before* you run it, where SHAP only explains *after* a specific prediction. That's a real trade-off, not just a difference in maturity: the ML approach picks up README-text signal a fixed formula can't, at the cost of a global weighting scheme you can read in one glance.
 - **[`clayallsopp/readme-score`](https://github.com/clayallsopp/readme-score)** scores README complexity specifically (not the whole repo) with a small heuristic Ruby gem, packaged with a hosted web checker and an HTTP API, plus an example-scores table in its own README. RepoScore's README-only signal is currently folded into the same model as repo metadata rather than broken out as its own score — a possible future split.
 
-What RepoScore currently has that neither of those does: an ML model (vs. a fixed formula) with a documented, honestly-reported accuracy/recall trade-off and a caught-and-fixed leakage bug. What it's missing relative to both: a published dataset of scored repos, and (unlike `readme-score`) a hosted HTTP API beyond the Streamlit UI — `reposcore_cli.py` above is a step toward the former but not the latter.
+What RepoScore currently has that neither of those does: an ML model (vs. a fixed formula) with a documented, honestly-reported accuracy/recall trade-off and a caught-and-fixed leakage bug, plus a local FastAPI HTTP API (`api_server.py`) and CLI (`reposcore_cli.py`) alongside the Streamlit UI. What it's missing relative to both: a published dataset of scored repos.
 
 ---
 
@@ -272,7 +272,7 @@ What RepoScore currently has that neither of those does: an ML model (vs. a fixe
 
 1. **Trained on ground truth labels**: The Random Forest classifier was trained on ~2,200 repositories with a carefully designed quality label (`stars_per_month > median` AND `has_ci OR has_tests`). This label captures *both* community adoption (star velocity) *and* engineering discipline signals.
 
-2. **Uses README content semantically**: The ML model vectorizes README text (TF-IDF, 2000 features) and topic tags (TF-IDF, 500 features), capturing quality signals that a fixed formula cannot: presence of installation docs, contribution guidelines, architecture descriptions, example usage, dependency lists, etc.
+2. **Uses README content semantically**: The ML model vectorizes README text (TF-IDF, 500 features) and topic tags (TF-IDF, 100 features), capturing quality signals that a fixed formula cannot: presence of installation docs, contribution guidelines, architecture descriptions, example usage, dependency lists, etc.
 
 3. **Divergence test evidence**: On 15 real-world repositories (FastAPI 101K★, Django 88K★, Flask 72K★, etc.):
    - **ML scores** range 35–75%, correctly differentiating quality tiers
@@ -312,14 +312,51 @@ The ML model avoids both: it produces a calibrated spread (35–75%) and does no
 
 ### Divergence test as regression guard
 
-The script `test_scoring_divergence.py` runs on every CI build and:
+The script `tests/test_scoring_divergence.py` is **excluded from CI** (it fetches 15 live repos and requires a dedicated `GITHUB_TOKEN` to avoid GitHub Actions rate limits) and:
 - Fetches 15 diverse repos (popular frameworks, CLIs, data science libs)
 - Runs both scorers
-- Fails if mean |delta| > 25 or any repo diverges > 50 points
-- **Current baseline**: mean |delta| = 26.9, max = 52.0 (CI fails — this is intentional; the test documents the known gap)
+- Checks whether mean |delta| > 25 or any repo diverges > 50 points
+- **Current baseline**: mean |delta| = 26.9, max = 52.0 (documents the known gap between the ML model and heuristic scorer)
 
-To run manually:
+To run manually (with `GITHUB_TOKEN` set in `.env`):
 ```bash
-python test_scoring_divergence.py
+python tests/test_scoring_divergence.py
 ```
+
+---
+
+## How to run locally
+
+1. **Create a virtual environment and install dependencies:**
+   ```bash
+   python -m venv venv
+   # Windows PowerShell: .\venv\Scripts\Activate.ps1
+   # Linux/macOS:        source venv/bin/activate
+   pip install -r requirements.txt
+   ```
+   For running tests and the FastAPI/Redis stack, also install `requirements-dev.txt`:
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
+
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env` and fill in `GITHUB_TOKEN` (optional `NVIDIA_API_KEY` for AI reviews and `REDIS_URL` if using Redis):
+   ```bash
+   cp .env.example .env
+   ```
+
+3. **Run the Streamlit UI:**
+   ```bash
+   streamlit run app.py
+   ```
+
+4. **Run the FastAPI server (optional):**
+   ```bash
+   uvicorn api_server:app --host 0.0.0.0 --port 8000
+   ```
+
+5. **Run the test suite:**
+   ```bash
+   pytest tests/ -v
+   ```
 
