@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 import base64
 import os
 import pickle
@@ -21,8 +21,12 @@ except ImportError:
 
 load_dotenv()
 
-if "NVIDIA_API_KEY" in st.secrets:
-    os.environ["NVIDIA_API_KEY"] = st.secrets["NVIDIA_API_KEY"]
+try:
+    if "NVIDIA_API_KEY" in st.secrets and not os.environ.get("NVIDIA_API_KEY"):
+        os.environ["NVIDIA_API_KEY"] = st.secrets["NVIDIA_API_KEY"]
+except Exception:
+    # Missing .streamlit/secrets.toml is expected in local/Docker runs; fall back to env vars
+    pass
 
 st.set_page_config(
     page_title="RepoScore",

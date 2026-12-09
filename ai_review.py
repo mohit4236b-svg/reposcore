@@ -1,4 +1,4 @@
-﻿import os
+import os
 import time
 import logging
 import shutil
@@ -17,11 +17,12 @@ logger = logging.getLogger(__name__)
 
 try:
     from openai import OpenAI
-    O=1
-except:O=0
+    OPENAI_AVAILABLE = True
+except ImportError:
+    OPENAI_AVAILABLE = False
 
 # Prompt for AI review - request structured comprehensive summary
-P = """You are a critical GitHub repository reviewer. Provide a comprehensive, structured review covering all four sections below. Use clear section headers and bullet points where appropriate.
+REVIEW_PROMPT_TEMPLATE = """You are a critical GitHub repository reviewer. Provide a comprehensive, structured review covering all four sections below. Use clear section headers and bullet points where appropriate.
 
 **Repository:** {full_name}
 **Stats:** ★{stars} | Forks:{forks} | Open Issues:{open_issues}
@@ -100,24 +101,24 @@ def clean_ai_response(text: str) -> str:
     
     return cleaned_text.strip()
 
-def N(readme_content: str, features: dict, prediction: int, probability: float) -> Dict[str, Any]:
+def generate_nvidia_review(readme_content: str, features: dict, prediction: int, probability: float) -> Dict[str, Any]:
     """Generate review using NVIDIA API with robust error handling and retry logic."""
-    logger.info("NVIDIA review function N() called")
-    if not O:
+    logger.info("NVIDIA review function generate_nvidia_review() called")
+    if not OPENAI_AVAILABLE:
         logger.warning("NVIDIA review skipped: openai not installed")
         return {"review": "AI review unavailable: openai not installed.", "status": "skipped", "provider": "nvidia"}
     
-    k = os.getenv("NVIDIA_API_KEY")
-    if not k or k.strip() == "":
+    api_key = os.getenv("NVIDIA_API_KEY")
+    if not api_key or api_key.strip() == "":
         logger.warning("NVIDIA review skipped: NVIDIA_API_KEY not set")
         return {"review": "AI review unavailable: NVIDIA_API_KEY not set.", "status": "skipped", "provider": "nvidia"}
     
-    logger.info(f"NVIDIA_API_KEY found, length: {len(k)}")
+    logger.info(f"NVIDIA_API_KEY found, length: {len(api_key)}")
     
-    m = 8000
-    rp = readme_content[:m]
-    if len(readme_content) > m:
-        rp += f"\n\n[README truncated from {len(readme_content)} to {m} chars]"
+    max_readme_chars = 8000
+    readme_for_prompt = readme_content[:max_readme_chars]
+    if len(readme_content) > max_readme_chars:
+        readme_for_prompt += f"\n\n[README truncated from {len(readme_content)} to {max_readme_chars} chars]"
     
     # Generate code metrics section if available
     code_metrics_section = ""
@@ -131,7 +132,7 @@ def N(readme_content: str, features: dict, prediction: int, probability: float) 
         
         code_metrics_instruction = "When making your Production Readiness Assessment, consider the actual code-derived metrics provided above, which give insight into the codebase size and complexity."
     
-    pt = P.format(
+    prompt = REVIEW_PROMPT_TEMPLATE.format(
         full_name=features.get("full_name", "Unknown"),
         stars=features.get("stars", 0),
         forks=features.get("forks", 0),
@@ -147,25 +148,31 @@ def N(readme_content: str, features: dict, prediction: int, probability: float) 
         has_contributing="Yes" if features.get("has_contributing") else "No",
         has_code_of_conduct="Yes" if features.get("has_code_of_conduct") else "No",
         readme_size=features.get("readme_size", 0),
-        readme_for_prompt=rp,
+        readme_for_prompt=readme_for_prompt,
         code_metrics_section=code_metrics_section,
         code_metrics_instruction=code_metrics_instruction
     )
     
     # Retry logic for transient errors
+    try:
+        max_tokens = int(os.getenv("AI_REVIEW_MAX_TOKENS", "10000"))
+    except ValueError:
+        max_tokens = 10000
+
     max_retries = 2
     for attempt in range(max_retries + 1):
         try:
-            logger.info(f"NVIDIA API call attempt {attempt + 1}/{max_retries + 1}, prompt length: {len(pt)}")
-            c = OpenAI(
+            logger.info(f"NVIDIA API call attempt {attempt + 1}/{max_retries + 1}, prompt length: {len(prompt)}")
+            client = OpenAI(
                 base_url="https://integrate.api.nvidia.com/v1",
-                api_key=k
+                api_key=api_key,
+                timeout=30,
             )
-            resp = c.chat.completions.create(
+            resp = client.chat.completions.create(
                 model="nvidia/nemotron-3-ultra-550b-a55b",
-                messages=[{"role": "user", "content": pt}],
+                messages=[{"role": "user", "content": prompt}],
                 temperature=0.3,
-                max_tokens=10000
+                max_tokens=max_tokens,
             )
             logger.info(f"NVIDIA API response received, finish_reason: {resp.choices[0].finish_reason if resp.choices else 'none'}")
             if resp.choices[0].message.content:
@@ -242,8 +249,8 @@ def generate_ai_review(readme_content: str, features: dict, prediction: int, pro
             pass
     
     # Use only NVIDIA API with potentially enhanced features
-    nres = N(readme_content, enhanced_features, prediction, probability)
-    return nres
+    review_result = generate_nvidia_review(readme_content, enhanced_features, prediction, probability)
+    return review_result
 
 def format_ai_review_for_display(ai_review_result: dict) -> str:
     """Format AI review result for display in frontend - returns markdown string with visual markers.
