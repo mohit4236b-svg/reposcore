@@ -143,18 +143,35 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
 }
 
 /* Inputs and Buttons */
-[data-testid="stTextInput"] input {
+[data-testid="stTextInput"] > div,
+[data-testid="stTextInput"] > div > div {
     background-color: var(--bg-surface) !important;
-    border: 1px solid var(--border-hairline) !important;
+    border-color: var(--border-hairline) !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+}
+[data-testid="stTextInput"] input {
+    background-color: #111113 !important;
+    border: 1px solid #27272A !important;
     border-radius: 6px !important;
     color: var(--text-primary) !important;
     font-family: var(--font-mono) !important;
     font-size: 13.5px !important;
     padding: 0.55rem 0.75rem !important;
+    box-shadow: none !important;
 }
 [data-testid="stTextInput"] input:focus {
-    border-color: #52525B !important;
+    background-color: #111113 !important;
+    border: 1px solid #52525B !important;
     box-shadow: none !important;
+    outline: none !important;
+}
+[data-testid="stTextInput"] input:-webkit-autofill,
+[data-testid="stTextInput"] input:-webkit-autofill:hover,
+[data-testid="stTextInput"] input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #111113 inset !important;
+    -webkit-text-fill-color: #FAFAFA !important;
+    border: 1px solid #27272A !important;
 }
 
 button[kind="primary"] {
@@ -358,22 +375,39 @@ button[kind="secondary"]:hover {
     background: transparent !important;
     padding-bottom: 0 !important;
 }
+.stTabs button[data-baseweb="tab"],
 .stTabs [data-baseweb="tab"] {
     background: transparent !important;
-    border: none !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
     border-bottom: 2px solid transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
     border-radius: 0 !important;
     padding: 10px 2px !important;
     color: var(--text-muted) !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
 }
+.stTabs button[data-baseweb="tab"]:hover,
 .stTabs [data-baseweb="tab"]:hover {
     color: var(--text-secondary) !important;
 }
+.stTabs button[data-baseweb="tab"]:focus,
+.stTabs button[data-baseweb="tab"]:focus-visible,
+.stTabs [data-baseweb="tab"]:focus,
+.stTabs [aria-selected="true"] {
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+}
 .stTabs [aria-selected="true"] {
     color: var(--text-primary) !important;
-    border-bottom: 2px solid var(--text-primary) !important;
+    border-bottom: 2px solid #FAFAFA !important;
 }
 .stTabs [data-baseweb="tab-highlight"],
 .stTabs [data-baseweb="tab-border"] {
@@ -545,12 +579,26 @@ button[kind="secondary"]:hover {
 
 /* AI Review Editorial Surface */
 .rs-editorial {
-    max-width: 72ch;
+    max-width: 100%;
     background: var(--bg-surface);
     border: 1px solid var(--border-hairline);
     border-radius: 8px;
     padding: 24px 28px;
     margin-top: 0.75rem;
+}
+.rs-editorial-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+    margin: 14px 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-row);
+}
+.rs-editorial-col {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: 6px;
+    padding: 16px 18px;
 }
 .rs-editorial-body {
     font-size: 14.5px;
@@ -641,8 +689,13 @@ def _esc(val) -> str:
     return html.escape(str(val))
 
 
+def render_html(html_str: str) -> None:
+    cleaned = "\n".join(line.lstrip() for line in html_str.splitlines() if line.strip())
+    st.markdown(cleaned, unsafe_allow_html=True)
+
+
 def render_top_bar() -> None:
-    st.markdown(
+    render_html(
         """
 <div class="rs-topbar">
     <div class="rs-topbar-left">
@@ -654,8 +707,7 @@ def render_top_bar() -> None:
         <a class="rs-nav-link" href="https://github.com/mohit4236b-svg/reposcore#methodology" target="_blank" rel="noopener">Methodology</a>
     </div>
 </div>
-""",
-        unsafe_allow_html=True,
+"""
     )
 
 
@@ -680,50 +732,108 @@ def strip_emojis(text: str) -> str:
     ).strip()
 
 
+def _format_inline_md(text: str) -> str:
+    escaped = _esc(text)
+    escaped = re.sub(
+        r"`([^`]+)`",
+        r'<code style="background:var(--bg-subtle);border:1px solid var(--border-hairline);padding:1px 5px;border-radius:4px;font-size:12.5px;color:var(--text-primary);">\1</code>',
+        escaped,
+    )
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<em>\1</em>", escaped)
+    return escaped
+
+
 def render_editorial_review_html(raw_markdown: str, provider: str) -> str:
     cleaned = strip_emojis(raw_markdown)
     lines = cleaned.splitlines()
-    blocks = []
+    sections = []
+    current_heading = None
+    current_blocks = []
     in_list = False
 
     def close_list():
         nonlocal in_list
         if in_list:
-            blocks.append("</ul>")
+            current_blocks.append("</ul>")
             in_list = False
+
+    def flush_section():
+        nonlocal current_heading, current_blocks
+        close_list()
+        if current_heading is not None or current_blocks:
+            sections.append((current_heading, "".join(current_blocks)))
+        current_heading = None
+        current_blocks = []
 
     for line in lines:
         s = line.strip()
         if not s:
             close_list()
             continue
-        # Skip the leading "**AI Review** (via ...)" line from format_ai_review_for_display
         if s.startswith("**AI Review**"):
             continue
         if (s.startswith("**") and s.endswith("**") and s.count("**") == 2) or s.startswith("## "):
-            close_list()
-            heading = s.lstrip("#").strip().strip("*").strip()
-            blocks.append(f'<div class="rs-editorial-h">{_esc(heading)}</div>')
+            flush_section()
+            current_heading = s.lstrip("#").strip().strip("*").strip()
             continue
         if s.startswith("- ") or s.startswith("* "):
             if not in_list:
-                blocks.append('<ul class="rs-editorial-ul">')
+                current_blocks.append('<ul class="rs-editorial-ul">')
                 in_list = True
             item = s[2:].strip()
-            item_html = re.sub(r"\*\*(.+?)\*\*", lambda m: f"<strong>{_esc(m.group(1))}</strong>", _esc(item))
-            blocks.append(f"<li>{item_html}</li>")
+            current_blocks.append(f"<li>{_format_inline_md(item)}</li>")
             continue
         close_list()
-        p_html = re.sub(r"\*\*(.+?)\*\*", lambda m: f"<strong>{_esc(m.group(1))}</strong>", _esc(s))
-        blocks.append(f"<p style='margin:0 0 10px 0;'>{p_html}</p>")
+        current_blocks.append(f"<p style='margin:0 0 10px 0;'>{_format_inline_md(s)}</p>")
 
-    close_list()
+    flush_section()
+
+    # Render Key Strengths and Gaps & Missing Elements side-by-side when both exist
+    strengths_idx = next(
+        (i for i, (h, _) in enumerate(sections) if h and "strength" in h.lower()), None
+    )
+    gaps_idx = next(
+        (i for i, (h, _) in enumerate(sections) if h and "gap" in h.lower()), None
+    )
+
+    body_parts = []
+    used = set()
+    for idx, (heading, content_html) in enumerate(sections):
+        if idx in used:
+            continue
+        if (
+            strengths_idx is not None
+            and gaps_idx is not None
+            and idx in (strengths_idx, gaps_idx)
+        ):
+            used.add(strengths_idx)
+            used.add(gaps_idx)
+            s_h, s_c = sections[strengths_idx]
+            g_h, g_c = sections[gaps_idx]
+            body_parts.append(
+                f'<div class="rs-editorial-grid">'
+                f'<div class="rs-editorial-col">'
+                f'<div class="rs-editorial-h" style="margin-top:0;padding-top:0;border-top:none;">{_esc(s_h)}</div>'
+                f"{s_c}"
+                f"</div>"
+                f'<div class="rs-editorial-col">'
+                f'<div class="rs-editorial-h" style="margin-top:0;padding-top:0;border-top:none;">{_esc(g_h)}</div>'
+                f"{g_c}"
+                f"</div>"
+                f"</div>"
+            )
+            continue
+        used.add(idx)
+        heading_html = f'<div class="rs-editorial-h">{_esc(heading)}</div>' if heading else ""
+        body_parts.append(f"{heading_html}{content_html}")
+
     provider_label = _esc(provider.upper() if provider else "NVIDIA NIM")
     if provider_label == "NVIDIA":
         provider_label = "NVIDIA NIM"
     return (
         f'<div class="rs-editorial">'
-        f'<div class="rs-editorial-body">{"".join(blocks)}</div>'
+        f'<div class="rs-editorial-body">{"".join(body_parts)}</div>'
         f'<div class="rs-editorial-footer">Provider: {provider_label}</div>'
         f"</div>"
     )
@@ -952,11 +1062,7 @@ render_top_bar()
 
 # Command-Bar Input
 has_results = st.session_state.prediction_data is not None
-if has_results:
-    col_in, col_go, col_clr = st.columns([6, 1.3, 1.0], gap="small")
-else:
-    col_in, col_go = st.columns([6.8, 1.4], gap="small")
-    col_clr = None
+col_in, col_go = st.columns([6.8, 1.4], gap="small")
 
 with col_in:
     repo_input = st.text_input(
@@ -967,23 +1073,37 @@ with col_in:
     )
 with col_go:
     analyze_clicked = st.button("Analyze", type="primary", key="predict_btn", use_container_width=True)
-if col_clr is not None:
+
+if has_results:
+    col_thresh, _col_spacer, col_clr = st.columns([2.2, 2.8, 0.9], gap="small")
+    with col_thresh:
+        threshold = st.slider(
+            "Quality threshold",
+            min_value=0.1,
+            max_value=0.9,
+            value=0.3,
+            step=0.05,
+            help="Lower = higher recall; higher = higher precision. 5-fold CV F1 peaks near 0.30.",
+        )
     with col_clr:
+        st.markdown("<div style='height:22px;'></div>", unsafe_allow_html=True)
         if st.button("Clear", type="secondary", key="clear_btn", use_container_width=True):
             st.session_state.prediction_data = None
             st.session_state.repo_input_stored = ""
             st.session_state.report_content = None
             st.session_state.pending_example_repo = None
             st.rerun()
-
-threshold = st.slider(
-    "Quality threshold",
-    min_value=0.1,
-    max_value=0.9,
-    value=0.3,
-    step=0.05,
-    help="Lower = higher recall; higher = higher precision. 5-fold CV F1 peaks near 0.30.",
-)
+else:
+    col_thresh, _col_spacer = st.columns([2.2, 3.3], gap="small")
+    with col_thresh:
+        threshold = st.slider(
+            "Quality threshold",
+            min_value=0.1,
+            max_value=0.9,
+            value=0.3,
+            step=0.05,
+            help="Lower = higher recall; higher = higher precision. 5-fold CV F1 peaks near 0.30.",
+        )
 
 # Handle pending example pill click or Analyze click
 if st.session_state.pending_example_repo:
@@ -995,11 +1115,10 @@ elif analyze_clicked and repo_input.strip():
 
 # Empty State
 if st.session_state.prediction_data is None:
-    st.markdown(
-        '<p class="rs-empty-subtitle">Evaluate public GitHub repositories with a calibrated Random Forest classifier, SHAP attributions, and heuristic health checks.</p>',
-        unsafe_allow_html=True,
+    render_html(
+        '<p class="rs-empty-subtitle">Evaluate public GitHub repositories with a calibrated Random Forest classifier, SHAP attributions, and heuristic health checks.</p>'
     )
-    st.markdown('<div class="rs-example-label">Examples</div>', unsafe_allow_html=True)
+    render_html('<div class="rs-example-label">Examples</div>')
     examples = [
         "scikit-learn/scikit-learn",
         "tiangolo/fastapi",
@@ -1014,15 +1133,14 @@ if st.session_state.prediction_data is None:
                 st.session_state.pending_example_repo = ex_repo
                 st.rerun()
 
-    st.markdown(
+    render_html(
         """
 <div class="rs-footer-strip">
     <div class="rs-footer-cell">2,218 training repos</div>
     <div class="rs-footer-cell">5-fold CV ROC-AUC 0.936</div>
     <div class="rs-footer-cell">SHAP + LLM Review</div>
 </div>
-""",
-        unsafe_allow_html=True,
+"""
     )
 
 # ---------------------------------------------------------------------------
@@ -1044,22 +1162,28 @@ if st.session_state.prediction_data is not None:
     combined_score = data["combined_score"]
     divergence = data["divergence"]
 
-    primary_lang = features.get("primary_language") or "Unknown"
+    primary_lang = features.get("primary_language") or features.get("language")
     lic_data = features.get("_license_data") or {}
     lic_spdx = lic_data.get("spdx_id") or ("Present" if features.get("has_license") else "No license")
     last_commit_days = features.get("last_commit_days", 0)
+    meta_parts = []
+    if primary_lang and str(primary_lang).strip().lower() != "unknown":
+        meta_parts.append(_esc(primary_lang))
+    meta_parts.append(_esc(lic_spdx))
+    meta_parts.append(f"Updated {int(last_commit_days)}d ago")
+    meta_line = " &middot; ".join(meta_parts)
     dot_color = "#22C55E" if prediction == 1 else "#EF4444"
     status_label = "High Quality" if prediction == 1 else "Low Quality / Unmaintained"
     bar_color = "#22C55E" if probability >= 0.7 else "#F59E0B" if probability >= threshold else "#EF4444"
 
-    st.markdown(
+    render_html(
         f"""
 <div class="rs-header-panel">
     <div class="rs-header-top">
         <div>
             <a class="rs-repo-slug" href="{_esc(features.get('html_url', '#'))}" target="_blank" rel="noopener">{_esc(features['full_name'])}</a>
             <div class="rs-repo-meta">
-                <span>{_esc(primary_lang)} &middot; {_esc(lic_spdx)} &middot; Updated {int(last_commit_days)}d ago</span>
+                <span>{meta_line}</span>
                 <span class="rs-status-pill"><span class="rs-dot" style="background:{dot_color};"></span>{_esc(status_label)}</span>
             </div>
         </div>
@@ -1090,14 +1214,12 @@ if st.session_state.prediction_data is not None:
         </div>
     </div>
 </div>
-""",
-        unsafe_allow_html=True,
+"""
     )
 
     if divergence is not None and divergence > 15:
-        st.markdown(
-            f'<div class="rs-divergence-strip">ML ({data["ml_score_pct"]:.1f}%) and Heuristic ({data["heuristic_score"]:.1f}/100) diverge by {divergence:.1f} points. Review both breakdowns in Explainability.</div>',
-            unsafe_allow_html=True,
+        render_html(
+            f'<div class="rs-divergence-strip">ML ({data["ml_score_pct"]:.1f}%) and Heuristic ({data["heuristic_score"]:.1f}/100) diverge by {divergence:.1f} points. Review both breakdowns in Explainability.</div>'
         )
 
     tab_overview, tab_why, tab_ai, tab_security, tab_trends, tab_report = st.tabs(
@@ -1147,7 +1269,7 @@ if st.session_state.prediction_data is not None:
         else:
             dim_bars_html = '<div style="font-size:13px;color:var(--text-muted);">Heuristic breakdown unavailable.</div>'
 
-        st.markdown(
+        render_html(
             f"""
 <div class="rs-overview-grid">
     <div class="rs-panel">
@@ -1166,8 +1288,7 @@ if st.session_state.prediction_data is not None:
         {dim_bars_html}
     </div>
 </div>
-""",
-            unsafe_allow_html=True,
+"""
         )
 
     # -----------------------------------------------------------------------
@@ -1200,7 +1321,7 @@ if st.session_state.prediction_data is not None:
             base_probability = 1 / (1 + np.exp(-expected_value))
             shift = probability - base_probability
 
-            st.markdown(
+            render_html(
                 f"""
 <div class="rs-eq-bar">
     <div class="rs-eq-cell">
@@ -1216,8 +1337,7 @@ if st.session_state.prediction_data is not None:
         <div class="rs-kpi-val">{probability:.1%}</div>
     </div>
 </div>
-""",
-                unsafe_allow_html=True,
+"""
             )
 
             combined_shap = pd.concat([top_pos, top_neg], ignore_index=True)
@@ -1248,15 +1368,14 @@ if st.session_state.prediction_data is not None:
                         f'<div class="rs-shap-val" style="color:{val_color};">{val:+.3f}</div>'
                         f"</div>"
                     )
-                st.markdown(
+                render_html(
                     f"""
 <div class="rs-panel">
     <div class="rs-panel-title">SHAP Feature Attributions</div>
     {"".join(shap_rows_html)}
     <div style="margin-top:10px;font-size:12px;color:var(--text-muted);">Attributions reflect README/topic token patterns and structured metadata signals.</div>
 </div>
-""",
-                    unsafe_allow_html=True,
+"""
                 )
         except Exception as err:
             st.caption(f"SHAP explanation unavailable: {err}")
@@ -1290,7 +1409,7 @@ if st.session_state.prediction_data is not None:
                         for exp in heuristic_result_local["explanations"][:3]
                     )
                     explanations_html = f'<ul style="margin:10px 0 0 0;padding-left:18px;font-size:13px;color:var(--text-secondary);">{items}</ul>'
-                st.markdown(
+                render_html(
                     f"""
 <div class="rs-panel" style="margin-top:8px;">
     <div class="rs-spec-row"><span class="rs-spec-key">Heuristic Tier</span><span class="rs-spec-val">{_esc(heuristic_result_local['tier'])} ({heuristic_score_local:.1f}/100)</span></div>
@@ -1298,8 +1417,7 @@ if st.session_state.prediction_data is not None:
     {bars_local}
     {explanations_html}
 </div>
-""",
-                    unsafe_allow_html=True,
+"""
                 )
             except Exception as err:
                 st.caption(f"Heuristic score unavailable: {err}")
@@ -1334,11 +1452,10 @@ if st.session_state.prediction_data is not None:
                     )
                 if ai_result.get("status") == "success":
                     formatted_md = format_ai_review_for_display(ai_result)
-                    st.markdown(
+                    render_html(
                         render_editorial_review_html(
                             formatted_md, ai_result.get("provider", "nvidia")
-                        ),
-                        unsafe_allow_html=True,
+                        )
                     )
                 else:
                     _cached_ai_review.clear()
@@ -1366,7 +1483,7 @@ if st.session_state.prediction_data is not None:
                 if repo_path and os.path.exists(repo_path):
                     try:
                         scan_result = scan_repository(repo_path)
-                        st.markdown(
+                        render_html(
                             f"""
 <div class="rs-stat-strip">
     <div class="rs-stat-cell">
@@ -1391,8 +1508,7 @@ if st.session_state.prediction_data is not None:
     <div class="rs-spec-row"><span class="rs-spec-key">Scan Method</span><span class="rs-spec-val">{_esc(scan_result.scan_method)}</span></div>
     <div class="rs-spec-row"><span class="rs-spec-key">Dependencies Found</span><span class="rs-spec-val">{scan_result.dependencies_found}</span></div>
 </div>
-""",
-                            unsafe_allow_html=True,
+"""
                         )
                         if scan_result.vulnerabilities:
                             rows_html = []
@@ -1407,7 +1523,7 @@ if st.session_state.prediction_data is not None:
                                     f"<td class='mono'>{fix_ver}</td>"
                                     f"</tr>"
                                 )
-                            st.markdown(
+                            render_html(
                                 f"""
 <div class="rs-panel">
     <div class="rs-panel-title">Detected Vulnerabilities</div>
@@ -1416,13 +1532,11 @@ if st.session_state.prediction_data is not None:
         <tbody>{"".join(rows_html)}</tbody>
     </table>
 </div>
-""",
-                                unsafe_allow_html=True,
+"""
                             )
                         else:
-                            st.markdown(
-                                '<div class="rs-panel" style="color:var(--text-secondary);font-size:13px;">No known vulnerabilities detected.</div>',
-                                unsafe_allow_html=True,
+                            render_html(
+                                '<div class="rs-panel" style="color:var(--text-secondary);font-size:13px;">No known vulnerabilities detected.</div>'
                             )
                     finally:
                         shutil.rmtree(repo_path, ignore_errors=True)
@@ -1445,7 +1559,7 @@ if st.session_state.prediction_data is not None:
                 warnings_html = "".join(
                     f'<div class="rs-note-strip">{_esc(w)}</div>' for w in lic_result.warnings
                 )
-            st.markdown(
+            render_html(
                 f"""
 <div class="rs-panel">
     <div class="rs-panel-title">License Compliance</div>
@@ -1455,8 +1569,7 @@ if st.session_state.prediction_data is not None:
     <div class="rs-spec-row"><span class="rs-spec-key">Commercial Compatible</span><span class="rs-spec-val">{compat_text}</span></div>
     {warnings_html}
 </div>
-""",
-                unsafe_allow_html=True,
+"""
             )
         except ImportError:
             st.caption("License checker not available.")
@@ -1483,7 +1596,7 @@ if st.session_state.prediction_data is not None:
                     if trend_analysis.stars_90d_ago
                     else ""
                 )
-                st.markdown(
+                render_html(
                     f"""
 <div class="rs-stat-strip">
     <div class="rs-stat-cell">
@@ -1514,8 +1627,7 @@ if st.session_state.prediction_data is not None:
     {stars_90d_row}
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-row);font-size:13px;color:var(--text-secondary);">{_esc(get_trend_summary(trend_analysis))}</div>
 </div>
-""",
-                    unsafe_allow_html=True,
+"""
                 )
             except ImportError:
                 st.caption("Trend analyzer not available.")
@@ -1531,14 +1643,13 @@ if st.session_state.prediction_data is not None:
         if "report_format_generated" not in st.session_state:
             st.session_state.report_format_generated = "html"
 
-        st.markdown(
+        render_html(
             """
 <div class="rs-panel" style="margin-top:0.75rem;">
     <div class="rs-panel-title">Export Quality Report</div>
     <div style="font-size:13px;color:var(--text-secondary);">Generate a self-contained HTML report for presentation or structured JSON for downstream pipelines.</div>
 </div>
-""",
-            unsafe_allow_html=True,
+"""
         )
 
         exp_col1, exp_col2 = st.columns([3, 1.2], gap="small")
