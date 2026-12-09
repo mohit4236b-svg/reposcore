@@ -151,6 +151,51 @@ class TestModelPrediction:
 class TestFastAPIEndpoints:
     """Test FastAPI endpoints using TestClient."""
 
+    @pytest.fixture(autouse=True)
+    def mock_external_services(self):
+        """Mock GitHub API fetch always, and Redis locally when not in CI."""
+        def _fake_fetch(full_name, headers=None):
+            return {
+                "full_name": full_name,
+                "stars": 150,
+                "forks": 30,
+                "open_issues": 5,
+                "open_issues_count": 5,
+                "readme_size": 2500,
+                "repo_age_days": 365,
+                "last_commit_days": 7,
+                "has_readme": True,
+                "has_ci": True,
+                "has_tests": True,
+                "topics": ["python", "machine-learning"],
+                "readme_text": "# Sample Repo\n\nWell documented project with tests and CI.",
+                "readme_text_clean": "Sample Repo Well documented project with tests and CI.",
+                "total_contributors": 8,
+                "primary_language": "Python",
+                "archived": False,
+                "is_archived": False,
+                "is_fork": False,
+                "has_license": True,
+                "has_contributing": True,
+                "has_code_of_conduct": True,
+            }
+
+        with patch("api_server.fetch_repo_features", side_effect=_fake_fetch):
+            if os.getenv("GITHUB_ACTIONS"):
+                yield
+                return
+
+            import fakeredis
+            fake_redis = fakeredis.FakeRedis(decode_responses=True)
+            mock_cache = MagicMock()
+            mock_cache._data = {}
+            mock_cache.get.side_effect = lambda k: mock_cache._data.get(k)
+            mock_cache.set.side_effect = lambda k, v, ttl_seconds=86400: mock_cache._data.__setitem__(k, v) or True
+
+            with patch("api_server.get_redis_client", return_value=fake_redis):
+                with patch("api_server.get_cache", return_value=mock_cache):
+                    yield
+
     @pytest.fixture
     def client(self):
         """Create TestClient for FastAPI app."""

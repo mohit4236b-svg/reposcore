@@ -190,6 +190,38 @@ class TestCacheLayerMethods:
 
 class TestAPIEndpoints:
     """Test API endpoints are properly defined."""
+
+    @pytest.fixture(autouse=True)
+    def mock_github_fetch(self):
+        """Mock GitHub API fetch so endpoint tests run offline and deterministically."""
+        def _fake_fetch(full_name, headers=None):
+            return {
+                "full_name": full_name,
+                "stars": 150,
+                "forks": 30,
+                "open_issues": 5,
+                "open_issues_count": 5,
+                "readme_size": 2500,
+                "repo_age_days": 365,
+                "last_commit_days": 7,
+                "has_readme": True,
+                "has_ci": True,
+                "has_tests": True,
+                "topics": ["python", "machine-learning"],
+                "readme_text": "# Sample Repo\n\nWell documented project with tests and CI.",
+                "readme_text_clean": "Sample Repo Well documented project with tests and CI.",
+                "total_contributors": 8,
+                "primary_language": "Python",
+                "archived": False,
+                "is_archived": False,
+                "is_fork": False,
+                "has_license": True,
+                "has_contributing": True,
+                "has_code_of_conduct": True,
+            }
+
+        with patch("api_server.fetch_repo_features", side_effect=_fake_fetch):
+            yield
     
     def test_api_health_endpoint(self):
         """Test health check endpoint."""
