@@ -1,7 +1,7 @@
 # =============================================================================
 # Streamlit Configuration
 # =============================================================================
-# Repository: https://github.com/yourusername/reposcore
+# Repository: https://github.com/mohit4236b-svg/reposcore
 # Documentation: https://docs.streamlit.io
 
 [server]
@@ -15,10 +15,10 @@ serverAddress = "localhost"
 gatherUsageStats = false
 
 [theme]
-primaryColor = "#00b4d8"
-backgroundColor = "#1e1e2e"
-secondaryBackgroundColor = "#2a2a3e"
-textColor = "#e2e8f0"
+primaryColor = "#FAFAFA"
+backgroundColor = "#0A0A0B"
+secondaryBackgroundColor = "#111113"
+textColor = "#FAFAFA"
 font = "sans serif"
 
 [runner]
