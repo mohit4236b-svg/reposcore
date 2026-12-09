@@ -4,6 +4,7 @@ Provides REST APIs for async job processing, scoring, and badge generation.
 """
 
 import json
+import logging
 import os
 import re
 import uuid
@@ -38,10 +39,16 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+logger = logging.getLogger(__name__)
+
+_raw_cors_origins = os.getenv("CORS_ORIGINS", "*")
+_cors_origins = [origin.strip() for origin in _raw_cors_origins.split(",") if origin.strip()] or ["*"]
+_allow_credentials = _cors_origins != ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -66,7 +73,8 @@ def validate_repo_path(owner: str, repo: str) -> tuple[bool, str]:
 def get_redis_client():
     global _redis_client
     if _redis_client is None:
-        _redis_client = redis.Redis(host="localhost", port=6379, db=0, decode_responses=True)
+        redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+        _redis_client = redis.from_url(redis_url, decode_responses=True)
     return _redis_client
 
 
@@ -99,8 +107,8 @@ async def submit_analysis(request: Request, owner: str = Query(...), repo: str =
             "owner": owner, "repo": repo, "threshold": str(threshold),
             "status": "queued", "created_at": datetime.utcnow().isoformat()
         })
-    except redis.exceptions.ConnectionError:
-        raise HTTPException(status_code=503, detail="Redis service unavailable")
+    except redis.exceptions.RedisError as e:
+        logger.warning(f"Redis unavailable during job creation; continuing without persistence: {e}")
 
     result = await analyze_repo(owner, repo, threshold)
 
@@ -108,8 +116,8 @@ async def submit_analysis(request: Request, owner: str = Query(...), repo: str =
         get_redis_client().setex(f"repo:{full_name}", 86400, json.dumps(result))
         get_redis_client().hset(f"job:{job_id}", "status", "completed")
         get_redis_client().hset(f"job:{job_id}", "result_key", f"repo:{full_name}")
-    except redis.exceptions.ConnectionError:
-        raise HTTPException(status_code=503, detail="Redis service unavailable")
+    except redis.exceptions.RedisError as e:
+        logger.warning(f"Redis unavailable when storing job result: {e}")
 
     return {"job_id": job_id, "status": "completed", "result_key": f"repo:{full_name}"}
 
@@ -152,8 +160,9 @@ async def get_job_status(request: Request, job_id: str):
     
     try:
         job_data = get_redis_client().hgetall(f"job:{job_id}")
-    except redis.exceptions.ConnectionError:
-        raise HTTPException(status_code=503, detail="Redis service unavailable")
+    except redis.exceptions.RedisError as e:
+        logger.warning(f"Redis unavailable during job status lookup: {e}")
+        job_data = {}
 
     if not job_data:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -162,8 +171,9 @@ async def get_job_status(request: Request, job_id: str):
     if result_key:
         try:
             result_data = get_redis_client().get(result_key)
-        except redis.exceptions.ConnectionError:
-            raise HTTPException(status_code=503, detail="Redis service unavailable")
+        except redis.exceptions.RedisError as e:
+            logger.warning(f"Redis unavailable during job result lookup: {e}")
+            result_data = None
         if result_data:
             job_data["result"] = json.loads(result_data)
 
