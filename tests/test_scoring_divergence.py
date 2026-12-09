@@ -11,11 +11,12 @@ import pandas as pd
 from typing import List, Dict, Any
 
 # Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO_ROOT)
 
 # Load environment variables from .env file
 from dotenv import load_dotenv
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+load_dotenv(dotenv_path=os.path.join(REPO_ROOT, ".env"))
 
 from reposcore_utils import fetch_repo_features
 from scoring_engine import RepoScorer
@@ -25,7 +26,7 @@ import joblib
 import os
 
 # Use the correct models directory path
-MODEL_DIR = r"C:\Users\ASUS\OneDrive\Documents\GitHub\reposcore\models"
+MODEL_DIR = os.path.join(REPO_ROOT, "models")
 try:
     rf_model = joblib.load(os.path.join(MODEL_DIR, "rf_model.pkl"))
     tfidf_readme = joblib.load(os.path.join(MODEL_DIR, "tfidf_readme.pkl"))

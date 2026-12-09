@@ -357,6 +357,7 @@ python tests/test_scoring_divergence.py
 
 5. **Run the test suite:**
    ```bash
-   pytest tests/ -v
+   pytest tests/ -v --ignore=tests/test_scoring_divergence.py
    ```
+   (The divergence script `tests/test_scoring_divergence.py` is run manually with `GITHUB_TOKEN` set in `.env`.)
 

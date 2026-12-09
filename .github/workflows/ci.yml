@@ -46,7 +46,7 @@ jobs:
         shell: bash
 
       - name: Run tests
-        run: pytest tests/ -v --tb=long
+        run: pytest tests/ -v --tb=long --ignore=tests/test_scoring_divergence.py
         env:
           REDIS_URL: redis://localhost:6379/0
           GITHUB_ACTIONS: "true"
