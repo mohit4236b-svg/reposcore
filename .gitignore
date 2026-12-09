@@ -51,3 +51,7 @@ models/tfidf_vectorizer.pkl
 
 # Secrets
 .streamlit/secrets.toml
+
+# Runtime audit logs
+audit_trail/*
+!audit_trail/.gitkeep
