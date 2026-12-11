@@ -649,6 +649,35 @@ def inject_styles() -> None:
     .rs-table tr:last-child td {
         border-bottom: none;
     }
+    @media (max-width: 768px) {
+        .rs-header-top {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        .rs-conf-wrap {
+            text-align: left;
+            min-width: 100%;
+        }
+        .rs-kpi-strip,
+        .rs-stat-strip {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .rs-kpi-cell:nth-child(2n),
+        .rs-stat-cell:nth-child(2n) {
+            border-right: none;
+        }
+        .rs-overview-grid,
+        .rs-eq-bar {
+            grid-template-columns: 1fr;
+        }
+        .rs-eq-cell {
+            border-right: none;
+            border-bottom: 1px solid var(--border-hairline);
+        }
+        .rs-eq-cell:last-child {
+            border-bottom: none;
+        }
+    }
     </style>
     """,
         unsafe_allow_html=True,

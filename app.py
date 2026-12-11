@@ -340,7 +340,21 @@ def log_audit_trail(features, probability, prediction, threshold, caveats=None):
         f.write("\n")
 
 
+def normalize_repo_input(raw: str) -> str:
+    """Normalize owner/repo or full GitHub URL into 'owner/repo'."""
+    text = (raw or "").strip().rstrip("/")
+    text = re.sub(r"^https?://(www\.)?github\.com/", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^github\.com/", "", text, flags=re.IGNORECASE)
+    if text.endswith(".git"):
+        text = text[:-4]
+    parts = [p for p in text.strip("/").split("/") if p]
+    if len(parts) >= 2:
+        return f"{parts[0]}/{parts[1]}"
+    return text
+
+
 def run_analysis(target_repo: str, threshold_val: float) -> None:
+    target_repo = normalize_repo_input(target_repo)
     with st.status(f"Analyzing {target_repo}...", expanded=True) as status:
         st.write("Fetching GitHub metadata...")
         try:
@@ -420,35 +434,57 @@ if "report_content" not in st.session_state:
     st.session_state.report_content = None
 if "pending_example_repo" not in st.session_state:
     st.session_state.pending_example_repo = None
+if "shap_cache" not in st.session_state:
+    st.session_state.shap_cache = {}
+if "trends_cache" not in st.session_state:
+    st.session_state.trends_cache = {}
+if "compare_data" not in st.session_state:
+    st.session_state.compare_data = None
 
 render_top_bar()
 
-# Command-Bar Input
+# Command-Bar Input (wrapped in st.form so Enter submits)
 has_results = st.session_state.prediction_data is not None
-col_in, col_go = st.columns([6.8, 1.4], gap="small")
-
-with col_in:
-    repo_input = st.text_input(
-        "Repository",
-        placeholder="scikit-learn/scikit-learn",
-        value=st.session_state.repo_input_stored,
-        label_visibility="collapsed",
-    )
-with col_go:
-    analyze_clicked = st.button("Analyze", type="primary", key="predict_btn", use_container_width=True)
-
 threshold = 0.3
+clear_clicked = False
 
 if has_results:
-    _col_spacer, col_clr = st.columns([5.0, 0.9], gap="small")
+    col_form, col_clr = st.columns([8.2, 1.1], gap="small")
+    with col_form:
+        with st.form("analyze_form", border=False):
+            col_in, col_go = st.columns([6.8, 1.4], gap="small")
+            with col_in:
+                repo_input = st.text_input(
+                    "Repository",
+                    placeholder="owner/repo or https://github.com/owner/repo",
+                    value=st.session_state.repo_input_stored,
+                    label_visibility="collapsed",
+                )
+            with col_go:
+                analyze_clicked = st.form_submit_button("Analyze", type="primary", use_container_width=True)
     with col_clr:
-        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-        if st.button("Clear", type="secondary", key="clear_btn", use_container_width=True):
-            st.session_state.prediction_data = None
-            st.session_state.repo_input_stored = ""
-            st.session_state.report_content = None
-            st.session_state.pending_example_repo = None
-            st.rerun()
+        st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
+        clear_clicked = st.button("Clear", type="secondary", key="clear_btn", use_container_width=True)
+else:
+    with st.form("analyze_form", border=False):
+        col_in, col_go = st.columns([6.8, 1.4], gap="small")
+        with col_in:
+            repo_input = st.text_input(
+                "Repository",
+                placeholder="owner/repo or https://github.com/owner/repo",
+                value=st.session_state.repo_input_stored,
+                label_visibility="collapsed",
+            )
+        with col_go:
+            analyze_clicked = st.form_submit_button("Analyze", type="primary", use_container_width=True)
+
+if clear_clicked:
+    st.session_state.prediction_data = None
+    st.session_state.repo_input_stored = ""
+    st.session_state.report_content = None
+    st.session_state.pending_example_repo = None
+    st.session_state.compare_data = None
+    st.rerun()
 
 # Handle pending example pill click or Analyze click
 if st.session_state.pending_example_repo:
@@ -567,8 +603,8 @@ if st.session_state.prediction_data is not None:
             f'<div class="rs-divergence-strip">ML ({data["ml_score_pct"]:.1f}%) and Heuristic ({data["heuristic_score"]:.1f}/100) diverge by {divergence:.1f} points. Review both breakdowns in Explainability.</div>'
         )
 
-    tab_overview, tab_why, tab_ai, tab_security, tab_trends, tab_report = st.tabs(
-        ["Overview", "Explainability", "AI Review", "Security", "Trends", "Export"]
+    tab_overview, tab_why, tab_ai, tab_security, tab_trends, tab_compare, tab_report = st.tabs(
+        ["Overview", "Explainability", "AI Review", "Security", "Trends", "Compare", "Export"]
     )
 
     # -----------------------------------------------------------------------
@@ -641,29 +677,33 @@ if st.session_state.prediction_data is not None:
     # -----------------------------------------------------------------------
     with tab_why:
         try:
-            explainer = load_explainer(rf_model)
-            x_dense_local = featurize(features, tfidf_readme, tfidf_topics, scaler)
-            shap_values = explainer.shap_values(x_dense_local, check_additivity=False)
-            if isinstance(shap_values, list):
-                sv = shap_values[1][0]
-            elif np.ndim(shap_values) == 3:
-                sv = shap_values[0, :, 1]
-            else:
-                sv = shap_values[0]
-            feature_names = (
-                list(tfidf_readme.get_feature_names_out())
-                + list(tfidf_topics.get_feature_names_out())
-                + STRUCTURED_COLS
-            )
-            contrib = pd.DataFrame({"feature": feature_names, "shap_value": sv})
-            contrib = contrib[contrib["shap_value"] != 0]
-            top_pos = contrib.sort_values("shap_value", ascending=False).head(6)
-            top_neg = contrib.sort_values("shap_value", ascending=True).head(6)
-            expected_value = explainer.expected_value
-            if isinstance(expected_value, (list, np.ndarray)):
-                expected_value = np.ravel(expected_value)[-1]
-            expected_value = float(expected_value)
-            base_probability = 1 / (1 + np.exp(-expected_value))
+            repo_cache_key = features["full_name"]
+            if repo_cache_key not in st.session_state.shap_cache:
+                explainer = load_explainer(rf_model)
+                x_dense_local = featurize(features, tfidf_readme, tfidf_topics, scaler)
+                shap_values = explainer.shap_values(x_dense_local, check_additivity=False)
+                if isinstance(shap_values, list):
+                    sv = shap_values[1][0]
+                elif np.ndim(shap_values) == 3:
+                    sv = shap_values[0, :, 1]
+                else:
+                    sv = shap_values[0]
+                feature_names = (
+                    list(tfidf_readme.get_feature_names_out())
+                    + list(tfidf_topics.get_feature_names_out())
+                    + STRUCTURED_COLS
+                )
+                contrib = pd.DataFrame({"feature": feature_names, "shap_value": sv})
+                contrib = contrib[contrib["shap_value"] != 0]
+                top_pos = contrib.sort_values("shap_value", ascending=False).head(6)
+                top_neg = contrib.sort_values("shap_value", ascending=True).head(6)
+                expected_value = explainer.expected_value
+                if isinstance(expected_value, (list, np.ndarray)):
+                    expected_value = np.ravel(expected_value)[-1]
+                expected_value = float(expected_value)
+                base_probability = 1 / (1 + np.exp(-expected_value))
+                st.session_state.shap_cache[repo_cache_key] = (top_pos, top_neg, base_probability)
+            top_pos, top_neg, base_probability = st.session_state.shap_cache[repo_cache_key]
             shift = probability - base_probability
 
             render_html(
@@ -930,7 +970,9 @@ if st.session_state.prediction_data is not None:
                 from trends_analyzer import analyze_repository, get_trend_summary
 
                 trend_target = features.get("full_name", st.session_state.repo_input_stored)
-                trend_analysis = analyze_repository(trend_target, features, headers)
+                if trend_target not in st.session_state.trends_cache:
+                    st.session_state.trends_cache[trend_target] = analyze_repository(trend_target, features, headers)
+                trend_analysis = st.session_state.trends_cache[trend_target]
                 stars_30d_row = (
                     f'<div class="rs-spec-row"><span class="rs-spec-key">Stars 30 Days Ago</span><span class="rs-spec-val">{trend_analysis.stars_30d_ago:,}</span></div>'
                     if trend_analysis.stars_30d_ago
@@ -980,9 +1022,85 @@ if st.session_state.prediction_data is not None:
                 st.error(f"Trend analysis failed: {str(err)}")
 
     # -----------------------------------------------------------------------
-    # Tab 6: Export
+    # Tab 6: Compare
+    # -----------------------------------------------------------------------
+    with tab_compare:
+        with st.form("compare_form", border=False):
+            cmp_col1, cmp_col2 = st.columns([6.8, 1.4], gap="small")
+            with cmp_col1:
+                compare_target = st.text_input(
+                    "Compare with",
+                    placeholder="Compare against another repo (e.g. pallets/flask)",
+                    label_visibility="collapsed",
+                )
+            with cmp_col2:
+                cmp_clicked = st.form_submit_button("Compare", type="primary", use_container_width=True)
+
+        if cmp_clicked and compare_target.strip():
+            norm_cmp = normalize_repo_input(compare_target)
+            with st.spinner(f"Fetching {norm_cmp}..."):
+                try:
+                    from scoring_engine import RepoScorer
+
+                    cmp_features = fetch_repo_features(norm_cmp, headers=headers)
+                    cmp_dense = featurize(cmp_features, tfidf_readme, tfidf_topics, scaler)
+                    cmp_prob = float(rf_model.predict_proba(cmp_dense)[0][1])
+                    cmp_heur = RepoScorer().calculate_score(cmp_features)
+                    st.session_state.compare_data = {
+                        "features": cmp_features,
+                        "probability": cmp_prob,
+                        "heuristic": cmp_heur,
+                    }
+                except RepoFetchError as err:
+                    st.error(str(err))
+                except Exception as err:
+                    st.error(f"Comparison failed: {str(err)}")
+
+        if st.session_state.compare_data:
+            cmp = st.session_state.compare_data
+            cf = cmp["features"]
+            ch = cmp["heuristic"]
+            h_score_a = heuristic_result.get("total_score", 0) if heuristic_result else 0
+            h_score_b = ch.get("total_score", 0) if ch else 0
+            render_html(
+                f"""
+<div class="rs-panel">
+    <div class="rs-panel-title">Side-by-Side Comparison</div>
+    <table class="rs-table">
+        <thead>
+            <tr>
+                <th>Metric</th>
+                <th>{_esc(features['full_name'])}</th>
+                <th>{_esc(cf['full_name'])}</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td>ML Probability</td><td class="mono">{probability:.1%}</td><td class="mono">{cmp['probability']:.1%}</td></tr>
+            <tr><td>Heuristic Score</td><td class="mono">{h_score_a:.1f}/100</td><td class="mono">{h_score_b:.1f}/100</td></tr>
+            <tr><td>Stars</td><td class="mono">{int(features['stars']):,}</td><td class="mono">{int(cf['stars']):,}</td></tr>
+            <tr><td>Forks</td><td class="mono">{int(features['forks']):,}</td><td class="mono">{int(cf['forks']):,}</td></tr>
+            <tr><td>CI Pipeline</td><td>{'Present' if features.get('has_ci') else 'Missing'}</td><td>{'Present' if cf.get('has_ci') else 'Missing'}</td></tr>
+            <tr><td>Test Suite</td><td>{'Present' if features.get('has_tests') else 'Missing'}</td><td>{'Present' if cf.get('has_tests') else 'Missing'}</td></tr>
+            <tr><td>License</td><td>{'Present' if features.get('has_license') else 'Missing'}</td><td>{'Present' if cf.get('has_license') else 'Missing'}</td></tr>
+        </tbody>
+    </table>
+</div>
+"""
+            )
+
+    # -----------------------------------------------------------------------
+    # Tab 7: Export
     # -----------------------------------------------------------------------
     with tab_report:
+        try:
+            from badge_generator import generate_shields_io_badge_url
+
+            badge_score = heuristic_result.get("total_score", probability * 100) if heuristic_result else probability * 100
+            badge_url = generate_shields_io_badge_url(badge_score)
+            render_html('<div class="rs-panel" style="margin-top:0.75rem;"><div class="rs-panel-title">README Badge</div></div>')
+            st.code(f"![RepoScore]({badge_url})", language="markdown")
+        except Exception:
+            pass
         if "report_content" not in st.session_state:
             st.session_state.report_content = None
         if "report_format_generated" not in st.session_state:
