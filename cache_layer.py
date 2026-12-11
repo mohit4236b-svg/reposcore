@@ -61,7 +61,7 @@ class DynamicCache:
     def set(self, key: str, value: Dict[str, Any], ttl_seconds: int) -> bool:
         """Set value with TTL in seconds."""
         try:
-            return self.redis.setex(key, ttl_seconds, json.dumps(value, default=str))
+            return bool(self.redis.set(key, json.dumps(value, default=str), ex=ttl_seconds))
         except redis.RedisError:
             return False
     
@@ -69,24 +69,13 @@ class DynamicCache:
                               last_commit_days: int = 999999,
                               is_archived: bool = False) -> bool:
         """Set with TTL based on repository activity level."""
-        
-        if is_archived:
-            ttl_hours = 72
-        elif last_commit_days < 30:
-            ttl_hours = 6
-        elif last_commit_days < 90:
-            ttl_hours = 12
-        elif last_commit_days < 365:
-            ttl_hours = 24
-        else:
-            ttl_hours = 48
-        
-        return self.set(key, value, ttl_hours * 3600)
+        ttl_seconds = self._calculate_ttl_for_activity(last_commit_days, is_archived)
+        return self.set(key, value, ttl_seconds)
     
     def store_etag(self, etag_key: str, etag: str, ttl_hours: int = 24) -> None:
         """Store ETag for conditional requests."""
         try:
-            self.redis.setex(f"etag:{etag_key}", ttl_hours * 3600, etag)
+            self.redis.set(f"etag:{etag_key}", etag, ex=ttl_hours * 3600)
         except redis.RedisError:
             pass
     
@@ -107,7 +96,7 @@ class DynamicCache:
     def flush_pattern(self, pattern: str) -> int:
         """Delete all keys matching pattern."""
         try:
-            keys = self.redis.keys(pattern)
+            keys = list(self.redis.scan_iter(match=pattern))
             if keys:
                 return self.redis.delete(*keys)
         except redis.RedisError:

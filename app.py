@@ -1082,36 +1082,18 @@ with col_in:
 with col_go:
     analyze_clicked = st.button("Analyze", type="primary", key="predict_btn", use_container_width=True)
 
+threshold = 0.3
+
 if has_results:
-    col_thresh, _col_spacer, col_clr = st.columns([2.2, 2.8, 0.9], gap="small")
-    with col_thresh:
-        threshold = st.slider(
-            "Quality threshold",
-            min_value=0.1,
-            max_value=0.9,
-            value=0.3,
-            step=0.05,
-            help="Lower = higher recall; higher = higher precision. 5-fold CV F1 peaks near 0.30.",
-        )
+    _col_spacer, col_clr = st.columns([5.0, 0.9], gap="small")
     with col_clr:
-        st.markdown("<div style='height:22px;'></div>", unsafe_allow_html=True)
+        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
         if st.button("Clear", type="secondary", key="clear_btn", use_container_width=True):
             st.session_state.prediction_data = None
             st.session_state.repo_input_stored = ""
             st.session_state.report_content = None
             st.session_state.pending_example_repo = None
             st.rerun()
-else:
-    col_thresh, _col_spacer = st.columns([2.2, 3.3], gap="small")
-    with col_thresh:
-        threshold = st.slider(
-            "Quality threshold",
-            min_value=0.1,
-            max_value=0.9,
-            value=0.3,
-            step=0.05,
-            help="Lower = higher recall; higher = higher precision. 5-fold CV F1 peaks near 0.30.",
-        )
 
 # Handle pending example pill click or Analyze click
 if st.session_state.pending_example_repo:
@@ -1200,7 +1182,7 @@ if st.session_state.prediction_data is not None:
             <div class="rs-progress-track">
                 <div class="rs-progress-fill" style="width:{probability * 100:.1f}%;background:{bar_color};"></div>
             </div>
-            <div class="rs-conf-sub">Random Forest Probability (Threshold {threshold:.2f})</div>
+            <div class="rs-conf-sub">Random Forest Probability</div>
         </div>
     </div>
     <div class="rs-kpi-strip">

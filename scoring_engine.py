@@ -4,7 +4,7 @@ Production-grade scoring engine with time decay, dynamic features, and edge case
 
 from dataclasses import dataclass
 from typing import Dict, Any, List, Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import math
 import numpy as np
 
@@ -126,7 +126,7 @@ class RepoScorer:
             "tier_color": tier.color,
             "decay_factor": round(decay_factor, 3),
             "explanations": explanations,
-            "calculated_at": datetime.utcnow().isoformat(),
+            "calculated_at": datetime.now(timezone.utc).isoformat(),
             "version": "2.0"
         }
     

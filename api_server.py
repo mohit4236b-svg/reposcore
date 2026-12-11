@@ -8,7 +8,8 @@ import logging
 import os
 import re
 import uuid
-from datetime import datetime
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Query, Header, Request
 from fastapi.responses import Response, JSONResponse, StreamingResponse
@@ -29,12 +30,29 @@ except ImportError:
     REPOSCORE_UTILS_AVAILABLE = False
 
 limiter = Limiter(key_func=get_remote_address)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("RepoScore API v2.0 starting up...")
+    try:
+        cache = get_cache()
+        print(f"Cache: {cache.redis.connection_pool.connection_kwargs}")
+    except Exception as e:
+        print(f"Cache: Redis unavailable ({e})")
+    if not REPOSCORE_UTILS_AVAILABLE:
+        print("WARNING: reposcore_utils not available")
+    yield
+    print("RepoScore API shutting down...")
+
+
 app = FastAPI(
     title="RepoScore API",
     description="Production-grade GitHub repository quality scoring API",
     version="2.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
+    lifespan=lifespan,
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -88,7 +106,7 @@ def get_github_headers() -> Dict[str, str]:
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
 @app.post("/api/jobs")
@@ -105,7 +123,7 @@ async def submit_analysis(request: Request, owner: str = Query(...), repo: str =
     try:
         get_redis_client().hset(f"job:{job_id}", mapping={
             "owner": owner, "repo": repo, "threshold": str(threshold),
-            "status": "queued", "created_at": datetime.utcnow().isoformat()
+            "status": "queued", "created_at": datetime.now(timezone.utc).isoformat()
         })
     except redis.exceptions.RedisError as e:
         logger.warning(f"Redis unavailable during job creation; continuing without persistence: {e}")
@@ -113,7 +131,7 @@ async def submit_analysis(request: Request, owner: str = Query(...), repo: str =
     result = await analyze_repo(owner, repo, threshold)
 
     try:
-        get_redis_client().setex(f"repo:{full_name}", 86400, json.dumps(result))
+        get_redis_client().set(f"repo:{full_name}", json.dumps(result), ex=86400)
         get_redis_client().hset(f"job:{job_id}", "status", "completed")
         get_redis_client().hset(f"job:{job_id}", "result_key", f"repo:{full_name}")
     except redis.exceptions.RedisError as e:
@@ -420,23 +438,6 @@ async def compare_repos(request: Request, owner: str, repo: str, compare_with: s
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Comparison failed: {str(e)}")
-
-
-@app.on_event("startup")
-async def startup_event():
-    print("RepoScore API v2.0 starting up...")
-    try:
-        cache = get_cache()
-        print(f"Cache: {cache.redis.connection_pool.connection_kwargs}")
-    except Exception as e:
-        print(f"Cache: Redis unavailable ({e})")
-    if not REPOSCORE_UTILS_AVAILABLE:
-        print("WARNING: reposcore_utils not available")
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    print("RepoScore API shutting down...")
 
 
 if __name__ == "__main__":

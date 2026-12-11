@@ -56,7 +56,7 @@ def _validate_repo_path(path: str) -> bool:
     try:
         abs_path = os.path.abspath(path)
         abs_base = os.path.abspath(temp_base)
-        return abs_path.startswith(abs_base)
+        return os.path.commonpath([abs_path, abs_base]) == abs_base
     except Exception:
         return False
 

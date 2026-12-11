@@ -55,16 +55,17 @@ def validate_clone_path(path: str, temp_base: Optional[str] = None) -> bool:
         return False
     
     # Prevent path traversal
-    if '..' in path or path.startswith('/'):
+    normalized_parts = os.path.normpath(path).split(os.sep)
+    if '..' in normalized_parts:
         return False
     
-    # If temp_base is provided, ensure path is within it
+    # If temp_base is provided, ensure path is within it (safe against prefix bypass)
     if temp_base:
         try:
             abs_path = os.path.abspath(path)
             abs_base = os.path.abspath(temp_base)
-            return abs_path.startswith(abs_base)
-        except Exception:
+            return os.path.commonpath([abs_path, abs_base]) == abs_base
+        except (ValueError, Exception):
             return False
     
     return True
