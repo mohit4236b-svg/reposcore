@@ -42,7 +42,13 @@ jobs:
         shell: bash
 
       - name: Check Python syntax
-        run: python -m py_compile app.py reposcore_utils.py reposcore_cli.py
+        run: python -m py_compile app.py api_server.py reposcore_utils.py reposcore_cli.py ui/styles.py
+        shell: bash
+
+      - name: Lint critical errors (ruff)
+        run: |
+          python -m pip install --no-cache-dir ruff
+          ruff check --select E9,F63,F7,F82 .
         shell: bash
 
       - name: Run tests

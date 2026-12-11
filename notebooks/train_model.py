@@ -27,7 +27,7 @@ from sklearn.metrics import (
     make_scorer, f1_score, precision_score, recall_score,
     brier_score_loss,
 )
-from sklearn.calibration import calibration_curve
+from sklearn.calibration import calibration_curve, CalibratedClassifierCV
 from scipy.sparse import hstack
 import joblib
 
@@ -135,6 +135,20 @@ print(f"\nBrier score (lower is better, 0=perfect, 0.25=random-guessing baseline
 print("Calibration bins (mean predicted confidence vs. observed fraction positive):")
 for b in calibration_bins:
     print(f"  predicted={b['mean_predicted_confidence']:.2f}  observed={b['observed_fraction_positive']:.2f}")
+
+# Optional isotonic calibration (pass --calibrate to save calibrated probabilities)
+calibrated_brier = None
+if "--calibrate" in sys.argv:
+    cal_model = CalibratedClassifierCV(
+        RandomForestClassifier(class_weight="balanced", n_estimators=200, random_state=42),
+        method="isotonic",
+        cv=5,
+    )
+    cal_model.fit(X_train, y_train)
+    y_proba_cal = cal_model.predict_proba(X_test)[:, 1]
+    calibrated_brier = float(brier_score_loss(y_test, y_proba_cal))
+    print(f"Calibrated Brier score (isotonic): {calibrated_brier:.3f}")
+    rf_model = cal_model
 
 # Feature importance
 feature_names = (

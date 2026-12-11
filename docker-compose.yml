@@ -86,6 +86,26 @@ services:
     networks:
       - reposcore_network
 
+  # ---------------------------------------------------------------------------
+  # Celery Worker - Async Repository Analysis
+  # ---------------------------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: reposcore_worker
+    restart: unless-stopped
+    command: celery -A workers.celery_worker.celery_app worker --loglevel=info
+    environment:
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - REDIS_URL=redis://cache:6379/0
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      cache:
+        condition: service_healthy
+    networks:
+      - reposcore_network
+
 # -----------------------------------------------------------------------------
 # Volumes - Persistent data
 # -----------------------------------------------------------------------------

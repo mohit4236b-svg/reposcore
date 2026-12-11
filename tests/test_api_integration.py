@@ -326,5 +326,66 @@ class TestScoringSystems:
         assert default_threshold == 0.3
 
 
+class TestUpgradeRegressions:
+    """Verify path validation, optional API key auth, and unified ML scoring."""
+
+    def test_validate_clone_path_allows_posix_tmp_and_blocks_prefix_bypass(self):
+        import tempfile
+        import os
+        from security_utils import validate_clone_path
+
+        base = tempfile.gettempdir()
+        valid_child = os.path.join(base, "reposcore_clone_123")
+        evil_sibling = os.path.abspath(base) + "_evil"
+
+        assert validate_clone_path(valid_child, base) is True
+        assert validate_clone_path(evil_sibling, base) is False
+
+    def test_api_key_enforcement_only_when_configured(self, monkeypatch):
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        from api_server import app
+
+        client = TestClient(app)
+        monkeypatch.setenv("REPOSCORE_API_KEY", "secret-token")
+
+        unauth = client.post("/api/jobs?owner=testowner&repo=testrepo")
+        assert unauth.status_code == 401
+
+        fake_features = {
+            "full_name": "testowner/testrepo",
+            "stars": 100,
+            "forks": 20,
+            "open_issues": 5,
+            "readme_size": 1200,
+            "repo_age_days": 400,
+            "last_commit_days": 5,
+            "has_readme": 1,
+            "has_ci": True,
+            "has_tests": True,
+            "has_license": True,
+            "topics": ["python"],
+            "readme_text_clean": "Python library with tests and documentation.",
+        }
+        with patch("api_server.fetch_repo_features", return_value=fake_features):
+            auth = client.post(
+                "/api/jobs?owner=testowner&repo=testrepo",
+                headers={"X-API-Key": "secret-token"},
+            )
+            assert auth.status_code == 200
+
+            score_resp = client.get("/api/score/testowner/testrepo")
+            assert score_resp.status_code == 200
+            score_data = score_resp.json()
+            assert "ml_probability" in score_data
+            assert "ml_prediction" in score_data
+            assert "total_score" in score_data
+
+    def test_ui_styles_module_importable(self):
+        from ui.styles import inject_styles
+
+        assert callable(inject_styles)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

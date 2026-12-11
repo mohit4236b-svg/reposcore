@@ -20,14 +20,20 @@ from slowapi.errors import RateLimitExceeded
 import redis
 
 from scoring_engine import RepoScorer
-from cache_layer import get_cache
+from cache_layer import get_cache, DynamicCache
 from badge_generator import create_badge_response, generate_shields_io_badge_url
 
 try:
-    from reposcore_utils import fetch_repo_features, featurize, RepoFetchError, RateLimitedRepoFetchError
+    from reposcore_utils import fetch_repo_features, featurize, STRUCTURED_COLS, RepoFetchError, RateLimitedRepoFetchError
     REPOSCORE_UTILS_AVAILABLE = True
 except ImportError:
     REPOSCORE_UTILS_AVAILABLE = False
+
+try:
+    from workers.celery_worker import analyze_repository_async
+    CELERY_AVAILABLE = True
+except ImportError:
+    CELERY_AVAILABLE = False
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -72,6 +78,7 @@ app.add_middleware(
 )
 
 _redis_client = None
+_ml_artifacts = None
 
 REPO_NAME_PATTERN = re.compile(r'^[a-zA-Z0-9_.-]+$')
 
@@ -104,6 +111,55 @@ def get_github_headers() -> Dict[str, str]:
     return headers
 
 
+def verify_api_key(x_api_key: Optional[str]) -> None:
+    """Enforce X-API-Key header only when REPOSCORE_API_KEY is configured."""
+    expected_key = os.getenv("REPOSCORE_API_KEY", "").strip()
+    if expected_key and x_api_key != expected_key:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
+def _get_ml_artifacts():
+    """Lazily load trained Random Forest artifacts if present on disk."""
+    global _ml_artifacts
+    if _ml_artifacts is not None:
+        return _ml_artifacts
+    models_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+    required = ("rf_model.pkl", "tfidf_readme.pkl", "tfidf_topics.pkl", "scaler.pkl")
+    if not all(os.path.exists(os.path.join(models_dir, f)) for f in required):
+        return None
+    try:
+        import joblib
+        _ml_artifacts = tuple(joblib.load(os.path.join(models_dir, f)) for f in required)
+    except Exception as e:
+        logger.warning(f"Failed to load ML artifacts: {e}")
+        _ml_artifacts = None
+    return _ml_artifacts
+
+
+def _predict_ml_score(features: Dict[str, Any], threshold: float) -> Optional[Dict[str, Any]]:
+    """Run trained Random Forest prediction when full feature set is available."""
+    if not REPOSCORE_UTILS_AVAILABLE:
+        return None
+    artifacts = _get_ml_artifacts()
+    if artifacts is None:
+        return None
+    if "readme_text_clean" not in features or not all(col in features for col in STRUCTURED_COLS):
+        return None
+    try:
+        rf_model, tfidf_readme, tfidf_topics, scaler = artifacts
+        enriched = dict(features)
+        enriched.setdefault("topics", [])
+        x_dense = featurize(enriched, tfidf_readme, tfidf_topics, scaler)
+        prob = float(rf_model.predict_proba(x_dense)[0][1])
+        return {
+            "ml_probability": round(prob, 4),
+            "ml_prediction": 1 if prob >= threshold else 0,
+        }
+    except Exception as e:
+        logger.warning(f"ML scoring skipped for repo: {e}")
+        return None
+
+
 @app.get("/api/health")
 async def health_check():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
@@ -112,13 +168,28 @@ async def health_check():
 @app.post("/api/jobs")
 @limiter.limit("30/minute")
 async def submit_analysis(request: Request, owner: str = Query(...), repo: str = Query(...),
-                          threshold: float = Query(0.3, ge=0.0, le=1.0)):
+                          threshold: float = Query(0.3, ge=0.0, le=1.0),
+                          async_mode: bool = Query(False),
+                          x_api_key: Optional[str] = Header(None, alias="X-API-Key")):
+    verify_api_key(x_api_key)
     is_valid, error_msg = validate_repo_path(owner, repo)
     if not is_valid:
         raise HTTPException(status_code=400, detail=error_msg)
-    
-    job_id = str(uuid.uuid4())
+
     full_name = f"{owner}/{repo}"
+
+    if async_mode and CELERY_AVAILABLE:
+        task = analyze_repository_async.delay(owner, repo, os.getenv("GITHUB_TOKEN"))
+        try:
+            get_redis_client().hset(f"job:{task.id}", mapping={
+                "owner": owner, "repo": repo, "threshold": str(threshold),
+                "status": "queued", "created_at": datetime.now(timezone.utc).isoformat()
+            })
+        except redis.exceptions.RedisError as e:
+            logger.warning(f"Redis unavailable during async job creation: {e}")
+        return {"job_id": task.id, "status": "queued", "result_key": f"repo:{full_name}"}
+
+    job_id = str(uuid.uuid4())
 
     try:
         get_redis_client().hset(f"job:{job_id}", mapping={
@@ -165,8 +236,17 @@ async def analyze_repo(owner: str, repo: str, threshold: float = 0.3) -> Dict[st
     score_result = scorer.calculate_score(features)
     score_result["full_name"] = full_name
     score_result["threshold"] = threshold
-    score_result["prediction"] = 1 if score_result["total_score"] >= 50 else 0
-    score_result["probability"] = score_result["total_score"] / 100
+    score_result["last_commit_days"] = features.get("last_commit_days", 999999)
+    score_result["is_archived"] = bool(features.get("archived", False))
+
+    ml_result = _predict_ml_score(features, threshold)
+    if ml_result:
+        score_result.update(ml_result)
+        score_result["prediction"] = ml_result["ml_prediction"]
+        score_result["probability"] = ml_result["ml_probability"]
+    else:
+        score_result["prediction"] = 1 if score_result["total_score"] >= 50 else 0
+        score_result["probability"] = score_result["total_score"] / 100
     return score_result
 
 
@@ -215,7 +295,11 @@ async def get_repo_score(request: Request, owner: str, repo: str):
 
     result = await analyze_repo(owner, repo)
     result["from_cache"] = False
-    get_cache().set(cache_key, result, ttl_seconds=86400)
+    ttl = DynamicCache._calculate_ttl_for_activity(
+        int(result.get("last_commit_days", 999999)),
+        bool(result.get("is_archived", False)),
+    )
+    get_cache().set(cache_key, result, ttl_seconds=ttl)
     return result
 
 
