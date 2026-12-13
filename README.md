@@ -178,13 +178,24 @@ Temporal validation would be needed to ensure the model generalizes to repos cre
 
 ## Explainability & AI Repository Review
 
+### 1. SHAP Feature Explainability (ML Model)
 The Streamlit app shows a per-prediction SHAP breakdown alongside the score — which specific features (README vocabulary, stars, activity, etc.) pushed this particular repo's prediction toward "high quality" or "low quality." This turns the Random Forest's output from a bare number into something a user can sanity-check against the repo they just looked up.
 
-In addition to ML + SHAP scoring, `ai_review.py` provides an **LLM-powered repository and code review** (using an OpenAI-compatible NVIDIA API client via `NVIDIA_API_KEY`) combined with **Radon** code complexity metrics (`clone_repo_bounded` / `extract_code_metrics`). It generates a structured 4-part review covering:
-- **Project Purpose** (architecture, stack, and core features)
-- **Key Strengths** (documentation, activity, engineering practices)
-- **Gaps & Missing Elements** (missing CI, tests, license, or governance files)
-- **Production Readiness Assessment**
+### 2. AI-Powered Repository & Code Review (`ai_review.py`)
+In addition to ML + SHAP scoring, RepoScore includes a dedicated **LLM-powered review pipeline** in `ai_review.py` (invoked in the Streamlit app via `generate_ai_review`) that generates a qualitative engineering review for any public repository:
+
+1. **Bounded Code Complexity Analysis (Python repos):** When `primary_language == "Python"`, `generate_ai_review()` runs `clone_repo_bounded()` and `extract_code_metrics()` (using `radon`) to extract:
+   - `code_file_count` (Python files analyzed)
+   - `code_avg_complexity` (average cyclomatic complexity)
+   - `code_total_loc` (total lines of code)
+   The temporary clone is immediately deleted (`shutil.rmtree`) after metrics are extracted.
+2. **Structured Prompt Construction & Injection Guard:** `generate_nvidia_review()` assembles repository metadata (stars, forks, open issues, age, days since last commit, contributors, topics, language, CI/tests/license/contributing/code-of-conduct flags), up to 8,000 characters of the README, and the Radon code metrics into `REVIEW_PROMPT_TEMPLATE`. The prompt explicitly instructs the LLM to treat README text strictly as data to review and ignore any embedded instructions.
+3. **LLM Inference via NVIDIA NIM:** Calls `https://integrate.api.nvidia.com/v1` using the `openai` Python SDK with `NVIDIA_API_KEY` (default model: `nvidia/nemotron-3-ultra-550b-a55b` at `temperature=0.3`, configurable via `AI_REVIEW_MODEL`, `AI_REVIEW_MAX_TOKENS`, and `AI_REVIEW_TIMEOUT`), with exponential-backoff retries on transient/rate-limit errors (`429`, `5xx`, timeouts) and graceful skip if `NVIDIA_API_KEY` is not set.
+4. **4-Part Structured Output:** `clean_ai_response()` sanitizes the output and `format_ai_review_for_display()` renders four sections in the UI:
+   - **Project Purpose:** Core features, technology stack, and architecture.
+   - **Key Strengths:** 3–4 evidence-backed highlights (documentation, maintenance, engineering practices).
+   - **Gaps & Missing Elements:** 3–4 actionable gaps (missing CI, tests, license, or contribution guidelines).
+   - **Production Readiness Assessment:** Concise readiness evaluation factoring in both repository signals and code complexity metrics.
 
 ## Project structure
 
