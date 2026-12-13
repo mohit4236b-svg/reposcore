@@ -1,10 +1,24 @@
-# ⭐RepoScore: GitHub Repository Quality Predictor
+# ⭐ RepoScore: ML & AI GitHub Repository Quality Checker
 
 [![CI](https://github.com/mohit4236b-svg/reposcore/actions/workflows/ci.yml/badge.svg)](https://github.com/mohit4236b-svg/reposcore/actions/workflows/ci.yml)
 
-RepoScore predicts whether a GitHub repository is likely to be a "high-quality" project based on its metadata, README content, and topic tags. Enter any public GitHub repo and get an instant quality prediction, powered by a Random Forest classifier trained on ~2,200 real repositories.
+**Rate any GitHub repository in seconds.** RepoScore is an open-source **GitHub repository quality checker** that calculates a **GitHub repo health score** and predicts whether a public project is well-maintained and production-ready—powered by a Random Forest ML classifier trained on 2,218 real repositories, per-prediction SHAP explainability, and AI-assisted code review.
 
-**Live demo:** [reposcoree.streamlit.app](https://reposcoree.streamlit.app/) ⭐ paste a repo (e.g. `scikit-learn/scikit-learn`) and get a prediction with confidence score and a feature-level explanation.
+- **Website & Overview:** [mohit4236b-svg.github.io/reposcore](https://mohit4236b-svg.github.io/reposcore/)
+- **Live Web App:** [reposcoree.streamlit.app](https://reposcoree.streamlit.app/) — paste any `owner/repo` (e.g., `scikit-learn/scikit-learn`) for an instant score, confidence breakdown, and SHAP explanation.
+
+### Who It's For
+- **Developers & Tech Leads:** Vet open-source dependencies for maintenance, documentation, and bus-factor risk before adopting them.
+- **Maintainers:** Audit your own repository's health, documentation gaps, and CI/test signals—and embed a live quality badge in your README.
+- **DevOps & Platform Teams:** Gate repositories in CI/CD pipelines or batch-score hundreds of projects via the CLI or REST API.
+
+### Quick Ways to Use RepoScore
+| Mode | Best For | Entry Point |
+|---|---|---|
+| **Web UI** | Interactive lookups, SHAP charts & AI code review | [reposcoree.streamlit.app](https://reposcoree.streamlit.app/) (`app.py`) |
+| **CLI** | Scripting, batch scoring & CI/CD quality gates | `python reposcore_cli.py owner/repo --pretty` |
+| **REST API** | Async jobs, trends, security scans & integrations | `uvicorn api_server:app` (`/api/score/{owner}/{repo}`) |
+| **README Badge** | Live quality status in Markdown docs | `![RepoScore](https://your-api-host/api/badge/owner/repo)` |
 
 ---
 
@@ -360,4 +374,17 @@ python tests/test_scoring_divergence.py
    pytest tests/ -v --ignore=tests/test_scoring_divergence.py
    ```
    (The divergence script `tests/test_scoring_divergence.py` is run manually with `GITHUB_TOKEN` set in `.env`.)
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+- **How do I rate a GitHub repository's quality?**
+  Paste any `owner/repo` into the live web app at [reposcoree.streamlit.app](https://reposcoree.streamlit.app/), run `python reposcore_cli.py owner/repo --pretty`, or query `GET /api/score/{owner}/{repo}` on the FastAPI server.
+- **How does RepoScore calculate a repo score?**
+  The authoritative Random Forest ML model combines structured activity metrics (stars, forks, open issues, repo age, days since last commit, README size) with TF-IDF features from badge-stripped README text and topic tags, plus SHAP explanations. A supplementary 4-dimension heuristic scorer breaks down Maintenance Activity (30%), Community Health (25%), Documentation (25%), and Contributor Distribution (20%).
+- **Can I add a RepoScore badge to my README?**
+  Yes. Self-host `api_server.py` and embed `![RepoScore](https://your-api-host/api/badge/owner/repo)` in your Markdown README, or use `/api/badges/{owner}/{repo}` for a shields.io-compatible badge URL.
+- **How do I use RepoScore in CI/CD pipelines?**
+  Run `python reposcore_cli.py owner/repo --threshold 0.5`. It outputs machine-readable JSON or CSV and exits with code `0` on success or `1` on failure.
 

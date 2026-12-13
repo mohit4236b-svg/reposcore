@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RepoScore — Free ML &amp; AI GitHub Repository Quality Checker &amp; Repo Rater</title>
+  <meta name="description" content="Rate and score any public GitHub repository's quality, maintenance, and health in seconds. Powered by a Random Forest ML model, SHAP explainability, and AI code review.">
+  <meta name="keywords" content="GitHub repository quality checker, rate GitHub repo, GitHub repo health score, open source due diligence, RepoScore, repository analyzer">
+  <meta name="author" content="mohit4236b-svg">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://mohit4236b-svg.github.io/reposcore/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mohit4236b-svg.github.io/reposcore/">
+  <meta property="og:site_name" content="RepoScore">
+  <meta property="og:title" content="RepoScore — Free ML &amp; AI GitHub Repository Quality Checker &amp; Repo Rater">
+  <meta property="og:description" content="Rate and score any public GitHub repository's quality, maintenance, and health in seconds using Random Forest ML, SHAP explainability, and AI code review.">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://mohit4236b-svg.github.io/reposcore/">
+  <meta name="twitter:title" content="RepoScore — Free ML &amp; AI GitHub Repository Quality Checker">
+  <meta name="twitter:description" content="Rate and score any public GitHub repository's quality, maintenance, and health in seconds. Web UI, CLI, REST API, and README badges.">
+
+  <!-- Schema.org JSON-LD: SoftwareApplication -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "RepoScore",
+    "description": "Rate and score any public GitHub repository's quality, maintenance, and health in seconds using a Random Forest machine learning classifier, SHAP feature explainability, and AI code review.",
+    "url": "https://mohit4236b-svg.github.io/reposcore/",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Web, Cross-Platform",
+    "softwareVersion": "2.1.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "codeRepository": "https://github.com/mohit4236b-svg/reposcore",
+    "sameAs": [
+      "https://github.com/mohit4236b-svg/reposcore",
+      "https://reposcoree.streamlit.app/"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "Random Forest ML repository quality prediction trained on 2,218 repositories",
+      "SHAP per-prediction feature explainability",
+      "4-dimension repository health breakdown (Maintenance, Community, Documentation, Contributors)",
+      "AI-powered repository code and README review",
+      "Scriptable CLI with JSON and CSV output for CI/CD gates",
+      "FastAPI REST API with asynchronous job queue",
+      "Embeddable dynamic SVG README badges"
+    ]
+  }
+  </script>
+
+  <!-- Schema.org JSON-LD: FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I rate a GitHub repository's quality?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You can rate any public GitHub repository by pasting its owner/repo slug or URL into the live RepoScore web app at https://reposcoree.streamlit.app/, running the reposcore_cli.py command-line tool, or querying the /api/score/{owner}/{repo} REST API endpoint."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does RepoScore calculate a repo score?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "RepoScore's authoritative scorer is a Random Forest classifier trained on 2,218 real GitHub repositories using structured activity signals (stars, forks, open issues, repo age, days since last commit, README size) and TF-IDF text features from badge-stripped READMEs and topic tags, paired with SHAP explainability. Alongside the ML model, a 4-dimension heuristic breakdown evaluates Maintenance Activity (30%), Community Health (25%), Documentation (25%), and Contributor Distribution (20%)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the difference between the ML model and heuristic scoring?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The Random Forest ML model is the authoritative scorer because it learns semantic README and activity patterns across 2,218 repositories (0.94 ROC-AUC on held-out test data, F1 0.762 at the 0.3 default threshold). The heuristic scorer provides a transparent 4-dimension rule-based breakdown for quick explanations, though it is more sensitive to commit recency and topic-tag gaps."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I add a RepoScore badge to my README?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. When running the RepoScore FastAPI server (api_server.py), you can embed a live SVG badge in any Markdown README using ![RepoScore](https://your-api-host/api/badge/owner/repo) or fetch a shields.io-compatible badge payload from /api/badges/{owner}/{repo}."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I use RepoScore in CI/CD pipelines or scripts?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Use reposcore_cli.py to score one or more repositories non-interactively in JSON or CSV format. You can set a custom confidence cutoff with --threshold (default 0.3) and rely on its exit code (0 on success, 1 on failure) for automated quality gates."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is RepoScore free and open-source?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. RepoScore is completely free and open-source under the MIT License. All source code, training scripts, API server, CLI, and test suites are publicly available on GitHub at https://github.com/mohit4236b-svg/reposcore."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0D0D0F;
+      --surface: rgba(28, 28, 30, 0.72);
+      --surface-solid: #161618;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #F5F5F7;
+      --text-muted: #A1A1A6;
+      --text-dim: #76767B;
+      --accent: #34B37E;
+      --accent-soft: rgba(52, 179, 126, 0.14);
+      --accent-border: rgba(52, 179, 126, 0.32);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --max-w: 1040px;
+      --ease: cubic-bezier(0.22, 1.25, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.6;
+    }
+
+    body {
+      background:
+        radial-gradient(900px 420px at 50% -80px, rgba(52, 179, 126, 0.10), transparent 70%),
+        var(--bg);
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(13, 13, 15, 0.78);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-tag {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      text-align: left;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      max-width: 18ch;
+      margin-bottom: 20px;
+    }
+
+    .lead {
+      font-size: clamp(1.05rem, 1.8vw, 1.2rem);
+      color: var(--text-muted);
+      max-width: 64ch;
+      margin-bottom: 32px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      transition: transform 0.2s var(--ease), background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #08150F;
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: #3EC48C;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      backdrop-filter: blur(20px);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(40, 40, 44, 0.85);
+    }
+
+    /* Metrics Strip */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 16px;
+    }
+
+    .metric-card {
+      background: var(--surface);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .metric-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .metric-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Sections */
+    section {
+      padding: 48px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    h2 {
+      font-size: clamp(1.5rem, 2.8vw, 2rem);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+    }
+
+    .section-intro {
+      color: var(--text-muted);
+      max-width: 68ch;
+      margin-bottom: 28px;
+    }
+
+    /* Cards Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .card h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .weight-pill {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .card p, .card li {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    .card ul {
+      margin-top: 10px;
+      padding-left: 18px;
+    }
+
+    .card li + li {
+      margin-top: 6px;
+    }
+
+    /* Code blocks */
+    pre {
+      background: #121215;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      overflow-x: auto;
+      margin-top: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: #E2E2E8;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      color: #D8F5E7;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      backdrop-filter: blur(32px);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    td {
+      color: var(--text-muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* FAQ */
+    .faq-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    summary::after {
+      content: "+";
+      color: var(--accent);
+      font-size: 1.2rem;
+      font-weight: 500;
+    }
+
+    details[open] summary::after {
+      content: "−";
+    }
+
+    details p {
+      margin-top: 12px;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--text-dim);
+      font-size: 0.875rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links a:hover {
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 640px) {
+      .nav-links {
+        display: none;
+      }
+      .hero {
+        padding: 48px 0 36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="https://mohit4236b-svg.github.io/reposcore/">
+        <span>RepoScore</span>
+        <span class="brand-tag">MIT · v2.1</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#methodology">Scoring</a>
+        <a href="#usage">How to Use</a>
+        <a href="#comparison">Comparison</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/mohit4236b-svg/reposcore" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" style="border-top: none;">
+      <div class="eyebrow">Open-Source ML &amp; AI Repository Analyzer</div>
+      <h1>Rate any GitHub repository's quality in seconds.</h1>
+      <p class="lead">
+        <strong>RepoScore</strong> rates and scores any public GitHub repository's quality, maintenance, and health in seconds — combining a Random Forest ML classifier trained on 2,218 repositories, SHAP feature explainability, and AI-powered code review.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://reposcoree.streamlit.app/" target="_blank" rel="noopener">Launch Live Web App</a>
+        <a class="btn btn-secondary" href="https://github.com/mohit4236b-svg/reposcore" target="_blank" rel="noopener">View Source on GitHub</a>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-value">2,218</div>
+          <div class="metric-label">Real GitHub repos in training set</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">0.94</div>
+          <div class="metric-label">Held-out Random Forest ROC-AUC</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">0.762</div>
+          <div class="metric-label">5-fold CV F1 at 0.3 default threshold</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">4 Modes</div>
+          <div class="metric-label">Web UI, CLI, REST API &amp; SVG Badges</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="methodology">
+      <h2>How RepoScore Evaluates Repository Quality</h2>
+      <p class="section-intro">
+        RepoScore pairs an authoritative <strong>Random Forest ML model</strong> (with per-prediction SHAP explanations and AI code review) with a transparent <strong>4-dimension health breakdown</strong> so developers, maintainers, and engineering teams can evaluate open-source dependencies quickly.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 24px;">
+        <article class="card">
+          <div class="card-header">
+            <h3>Maintenance Activity</h3>
+            <span class="weight-pill">30%</span>
+          </div>
+          <p>Measures commit frequency, push recency, and issue response velocity. Repositories inactive for over 365 days or archived receive time-decay penalties.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Community Health</h3>
+            <span class="weight-pill">25%</span>
+          </div>
+          <p>Evaluates stars, forks, active contributors, and issue resolution signals while penalizing "vanity star" repos with high stars and negligible maintenance.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Documentation</h3>
+            <span class="weight-pill">25%</span>
+          </div>
+          <p>Assesses README depth and structure, automated tests, and CI pipeline presence. Badge-markup stripping prevents CI badges from leaking into ML text features.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Contributor Distribution</h3>
+            <span class="weight-pill">20%</span>
+          </div>
+          <p>Checks bus factor and contributor diversity to flag single-maintainer bottlenecks versus healthy, distributed project ownership.</p>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <h3>Random Forest ML Classifier + SHAP</h3>
+          <ul>
+            <li><strong>Structured signals:</strong> stars, forks, open issues, README size, repo age, days since last commit, and README presence.</li>
+            <li><strong>Semantic text (TF-IDF):</strong> 500 badge-stripped README vocabulary features and 100 topic-tag features.</li>
+            <li><strong>SHAP explainability:</strong> Every prediction shows which exact signals pushed a repository toward high or low quality.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>AI Code &amp; Documentation Review</h3>
+          <ul>
+            <li><strong>Automated project summary:</strong> Identifies purpose, tech stack, and architecture from live repository metadata.</li>
+            <li><strong>Strengths &amp; actionable gaps:</strong> Highlights missing tests, CI/CD, licensing, or contribution guidelines.</li>
+            <li><strong>Code complexity metrics:</strong> Integrates Radon metrics alongside README and governance checks.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="usage">
+      <h2>4 Ways to Use RepoScore</h2>
+      <p class="section-intro">
+        Run interactive lookups in the browser, automate checks in CI/CD, query the FastAPI service, or embed live quality badges directly in your README.
+      </p>
+
+      <div class="grid-2">
+        <article class="card">
+          <h3>1. Live Streamlit Web App</h3>
+          <p>Paste any <code>owner/repo</code> (such as <code>scikit-learn/scikit-learn</code>) into the hosted web app to inspect its ML quality score, SHAP feature breakdown, and AI review.</p>
+          <p style="margin-top: 12px;">
+            <a href="https://reposcoree.streamlit.app/" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 600;">Open reposcoree.streamlit.app &rarr;</a>
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>2. Scriptable CLI (<code>reposcore_cli.py</code>)</h3>
+          <p>Score single repositories or batch lists from files with JSON or CSV output and CI-friendly exit codes.</p>
+          <pre><code>python reposcore_cli.py scikit-learn/scikit-learn --pretty
+python reposcore_cli.py --file repos.txt --format csv &gt; scores.csv
+python reposcore_cli.py owner/repo --threshold 0.5</code></pre>
+        </article>
+
+        <article class="card">
+          <h3>3. FastAPI REST API (<code>api_server.py</code>)</h3>
+          <p>Self-host the async API with Docker Compose, Redis, and Celery for programmatic scoring, trend history, security checks, and comparisons.</p>
+          <pre><code>GET  /api/health
+POST /api/jobs
+GET  /api/score/{owner}/{repo}
+GET  /api/trends/{owner}/{repo}
+GET  /api/security/{owner}/{repo}
+GET  /api/report/{owner}/{repo}</code></pre>
+        </article>
+
+        <article class="card">
+          <h3>4. Embeddable README Badge</h3>
+          <p>Display a live RepoScore SVG badge or shields.io-compatible JSON endpoint directly inside your repository documentation.</p>
+          <pre><code>![RepoScore](https://your-api-host/api/badge/owner/repo)</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <section id="comparison">
+      <h2>RepoScore vs. Manual Inspection &amp; Generic Linters</h2>
+      <p class="section-intro">
+        How RepoScore compares to manual GitHub due diligence and traditional static analysis or fixed-formula tools.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>RepoScore</th>
+              <th>Manual Inspection</th>
+              <th>Generic Linters</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Time to evaluate a repo</strong></td>
+              <td>Seconds (automated)</td>
+              <td>15–30+ minutes per repo</td>
+              <td>Minutes (requires local clone &amp; setup)</td>
+            </tr>
+            <tr>
+              <td><strong>ML quality prediction + SHAP</strong></td>
+              <td>Yes (Random Forest + SHAP)</td>
+              <td>No (subjective)</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><strong>4-dimension health scoring</strong></td>
+              <td>Maintenance, Community, Docs, Contributors</td>
+              <td>Ad-hoc</td>
+              <td>Code syntax/style only</td>
+            </tr>
+            <tr>
+              <td><strong>README &amp; governance review</strong></td>
+              <td>TF-IDF + AI structured review</td>
+              <td>Manual reading</td>
+              <td>Not evaluated</td>
+            </tr>
+            <tr>
+              <td><strong>CI/CD &amp; batch automation</strong></td>
+              <td>CLI (JSON/CSV) &amp; REST API</td>
+              <td>Not automatable</td>
+              <td>Single-repo only</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details open>
+          <summary>How do I rate a GitHub repository's quality?</summary>
+          <p>You can rate any public GitHub repository by pasting its <code>owner/repo</code> slug or URL into the live RepoScore web app at <a href="https://reposcoree.streamlit.app/" target="_blank" rel="noopener" style="color: var(--accent);">reposcoree.streamlit.app</a>, running <code>reposcore_cli.py</code> locally, or querying the <code>/api/score/{owner}/{repo}</code> REST API endpoint.</p>
+        </details>
+
+        <details>
+          <summary>How does RepoScore calculate a repo score?</summary>
+          <p>RepoScore's authoritative scorer is a Random Forest classifier trained on 2,218 real GitHub repositories using structured activity signals (stars, forks, open issues, repo age, days since last commit, README size) and TF-IDF text features from badge-stripped READMEs and topic tags, paired with SHAP explainability. Alongside the ML model, a 4-dimension heuristic breakdown evaluates Maintenance Activity (30%), Community Health (25%), Documentation (25%), and Contributor Distribution (20%).</p>
+        </details>
+
+        <details>
+          <summary>What is the difference between the ML model and heuristic scoring?</summary>
+          <p>The Random Forest ML model is the authoritative scorer because it learns semantic README and activity patterns across 2,218 repositories (0.94 ROC-AUC on held-out test data, F1 0.762 at the 0.3 default threshold). The heuristic scorer provides a transparent 4-dimension rule-based breakdown for quick explanations, though it is more sensitive to commit recency and topic-tag gaps.</p>
+        </details>
+
+        <details>
+          <summary>Can I add a RepoScore badge to my README?</summary>
+          <p>Yes. When running the RepoScore FastAPI server (<code>api_server.py</code>), you can embed a live SVG badge in any Markdown README using <code>![RepoScore](https://your-api-host/api/badge/owner/repo)</code> or fetch a shields.io-compatible badge payload from <code>/api/badges/{owner}/{repo}</code>.</p>
+        </details>
+
+        <details>
+          <summary>How do I use RepoScore in CI/CD pipelines or scripts?</summary>
+          <p>Use <code>reposcore_cli.py</code> to score one or more repositories non-interactively in JSON or CSV format. You can set a custom confidence cutoff with <code>--threshold</code> (default <code>0.3</code>) and rely on its exit code (<code>0</code> on success, <code>1</code> on failure) for automated quality gates.</p>
+        </details>
+
+        <details>
+          <summary>Is RepoScore free and open-source?</summary>
+          <p>Yes. RepoScore is completely free and open-source under the MIT License. All source code, training scripts, API server, CLI, and test suites are publicly available on <a href="https://github.com/mohit4236b-svg/reposcore" target="_blank" rel="noopener" style="color: var(--accent);">GitHub</a>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>RepoScore &mdash; Open-source GitHub repository quality checker (MIT License).</div>
+      <div class="footer-links">
+        <a href="https://reposcoree.streamlit.app/" target="_blank" rel="noopener">Live Demo</a>
+        <a href="https://github.com/mohit4236b-svg/reposcore" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://mohit4236b-svg.github.io/reposcore/llms.txt">llms.txt</a>
+        <a href="https://mohit4236b-svg.github.io/reposcore/sitemap.xml">sitemap.xml</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

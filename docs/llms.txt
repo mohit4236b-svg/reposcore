@@ -1,0 +1,56 @@
+# RepoScore
+
+> Rate and score any public GitHub repository's quality, maintenance, and health in seconds using a Random Forest ML classifier, SHAP explainability, and AI-powered code review.
+
+RepoScore is a free, open-source (MIT) GitHub repository quality checker and repo rater. It helps developers, maintainers, and engineering teams evaluate open-source dependencies and repository health through a live Streamlit web app, a scriptable CLI, a FastAPI REST API, and embeddable README SVG badges.
+
+## Key Links
+
+- Landing Page: https://mohit4236b-svg.github.io/reposcore/
+- Live Web Demo: https://reposcoree.streamlit.app/
+- GitHub Repository: https://github.com/mohit4236b-svg/reposcore
+
+## Scoring Methodology
+
+### Authoritative ML Scorer (Random Forest + SHAP)
+- **Training Dataset**: 2,218 real public GitHub repositories across `machine-learning`, `deep-learning`, `nlp`, `computer-vision`, and `data-science`.
+- **Quality Label Definition**: `stars_per_month > median` AND `(has_ci OR has_tests)`.
+- **Features**:
+  - Structured signals: stars, forks, open issues, README size, repo age (days), days since last commit, `has_readme`.
+  - Text features (TF-IDF): 500 features from badge-stripped README content + 100 features from topic tags.
+  - Leakage prevention: `has_ci`, `has_tests`, `stars_per_month`, and README CI-badge markup are stripped/excluded from training and inference.
+- **Evaluated Performance**:
+  - 5-fold stratified CV at default 0.3 threshold: Precision `0.665`, Recall `0.893`, F1 `0.762`.
+  - Held-out 80/20 split (Random Forest): Accuracy `0.83`, ROC-AUC `0.94`.
+- **Explainability**: Per-prediction SHAP breakdown showing which features pushed the score toward high or low quality.
+
+### 4-Dimension Heuristic Health Breakdown
+- **Maintenance Activity (30%)**: Commit frequency, push recency, and issue response time (with time-decay penalties for >365 days inactive or archived repos).
+- **Community Health (25%)**: Contributors, forks, issue resolution, and vanity-star penalties.
+- **Documentation (25%)**: README quality, test presence, and CI presence.
+- **Contributor Distribution (20%)**: Bus factor and contributor diversity.
+
+### AI Code & Documentation Review
+- Generates a structured review covering Project Purpose, Key Strengths, Gaps & Missing Elements, and Production Readiness Assessment, augmented with Radon code complexity metrics.
+
+## Ways to Use RepoScore
+
+1. **Web App**: Paste any `owner/repo` at https://reposcoree.streamlit.app/ for instant scoring, SHAP explanations, and AI review.
+2. **CLI (`reposcore_cli.py`)**:
+   - `python reposcore_cli.py scikit-learn/scikit-learn --pretty`
+   - `python reposcore_cli.py --file repos.txt --format csv > scores.csv`
+   - `python reposcore_cli.py owner/repo --threshold 0.5`
+   - Exits `0` if all repos succeed, `1` if any fail (usable as a CI/CD gate).
+3. **REST API (`api_server.py`)**:
+   - `GET /api/health` — Service health check
+   - `POST /api/jobs` — Queue async repository analysis
+   - `GET /api/jobs/{job_id}` — Poll job status
+   - `GET /api/score/{owner}/{repo}` — Get cached score or trigger analysis
+   - `GET /api/badge/{owner}/{repo}` — Dynamic SVG badge for README
+   - `GET /api/badges/{owner}/{repo}` — shields.io compatible badge URL
+   - `GET /api/trends/{owner}/{repo}` — Repository trend metrics
+   - `GET /api/security/{owner}/{repo}` — Repository security scan
+   - `GET /api/report/{owner}/{repo}` — Full repository report
+   - `GET /api/compare/{owner}/{repo}` — Compare repository metrics
+4. **Embeddable README Badge**:
+   - `![RepoScore](https://your-api-host/api/badge/owner/repo)`

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mohit4236b-svg.github.io/reposcore/sitemap.xml

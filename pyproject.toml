@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reposcore"
+version = "2.1.0"
+description = "ML and AI-powered GitHub repository quality checker, health scorer, CLI, and REST API"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "mohit4236b-svg" }
+]
+keywords = [
+  "github",
+  "repository-quality",
+  "repo-health",
+  "code-review",
+  "machine-learning",
+  "developer-tools",
+  "shap"
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance"
+]
+dependencies = [
+  "streamlit>=1.29.0",
+  "requests>=2.31.0",
+  "pandas>=2.0.0",
+  "numpy>=1.26.0",
+  "scikit-learn==1.8.0",
+  "scipy>=1.12.0",
+  "joblib>=1.4.0",
+  "shap>=0.45.0",
+  "python-dotenv>=1.0.0",
+  "openai>=1.0.0",
+  "radon>=6.0.1"
+]
+
+[project.optional-dependencies]
+api = [
+  "fastapi>=0.115.0",
+  "uvicorn>=0.30.0",
+  "redis>=5.0.0",
+  "slowapi>=0.1.9",
+  "celery>=5.4.0"
+]
+dev = [
+  "pytest>=8.0.0",
+  "httpx>=0.27.0"
+]
+
+[project.scripts]
+reposcore = "reposcore_cli:main"
+
+[project.urls]
+Homepage = "https://mohit4236b-svg.github.io/reposcore/"
+Repository = "https://github.com/mohit4236b-svg/reposcore"
+Documentation = "https://mohit4236b-svg.github.io/reposcore/"
+"Live Demo" = "https://reposcoree.streamlit.app/"
+"Bug Tracker" = "https://github.com/mohit4236b-svg/reposcore/issues"
+
+[tool.setuptools]
+py-modules = [
+  "ai_review",
+  "api_server",
+  "app",
+  "badge_generator",
+  "cache_layer",
+  "license_checker",
+  "report_generator",
+  "reposcore_cli",
+  "reposcore_utils",
+  "scoring_engine",
+  "security_scanner",
+  "security_utils",
+  "trends_analyzer"
+]
