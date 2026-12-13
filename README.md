@@ -176,15 +176,23 @@ Temporal validation would be needed to ensure the model generalizes to repos cre
   ![Calibration reliability diagram](models/calibration_curve.png)
   *Reliability diagram: predicted probability bins vs. observed fraction positive. The gap between the diagonal (perfect calibration) and the blue points shows where the model is under- or over-confident.*
 
-## Explainability
+## Explainability & AI Repository Review
 
 The Streamlit app shows a per-prediction SHAP breakdown alongside the score — which specific features (README vocabulary, stars, activity, etc.) pushed this particular repo's prediction toward "high quality" or "low quality." This turns the Random Forest's output from a bare number into something a user can sanity-check against the repo they just looked up.
+
+In addition to ML + SHAP scoring, `ai_review.py` provides an **LLM-powered repository and code review** (using an OpenAI-compatible NVIDIA API client via `NVIDIA_API_KEY`) combined with **Radon** code complexity metrics (`clone_repo_bounded` / `extract_code_metrics`). It generates a structured 4-part review covering:
+- **Project Purpose** (architecture, stack, and core features)
+- **Key Strengths** (documentation, activity, engineering practices)
+- **Gaps & Missing Elements** (missing CI, tests, license, or governance files)
+- **Production Readiness Assessment**
 
 ## Project structure
 
 ```
 reposcore/
-├── app.py                          # Streamlit demo (predicts + explains with SHAP)
+├── app.py                          # Streamlit demo (ML + SHAP + AI code review)
+├── ai_review.py                    # LLM-powered repository & code complexity review
+├── api_server.py                   # FastAPI REST API + SVG badge endpoints
 ├── reposcore_cli.py                # Non-interactive CLI: JSON output, scriptable, CI-usable
 ├── reposcore_utils.py              # Shared fetch/featurize/predict logic used by BOTH
 │                                    #   app.py and reposcore_cli.py, and shared preprocessing
