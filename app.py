@@ -705,7 +705,8 @@ if st.session_state.prediction_data is not None:
                 if isinstance(expected_value, (list, np.ndarray)):
                     expected_value = np.ravel(expected_value)[-1]
                 expected_value = float(expected_value)
-                base_probability = 1 / (1 + np.exp(-expected_value))
+                # TreeExplainer on RandomForestClassifier already returns probability-space values (~0.50 with balanced weights)
+                base_probability = expected_value
                 st.session_state.shap_cache[repo_cache_key] = (top_pos, top_neg, base_probability)
             top_pos, top_neg, base_probability = st.session_state.shap_cache[repo_cache_key]
             shift = probability - base_probability
@@ -924,8 +925,13 @@ if st.session_state.prediction_data is not None:
 """
                             )
                         else:
+                            msg = (
+                                "Vulnerability scan not performed (no supported lockfile/scanner available)."
+                                if scan_result.scan_method == "none"
+                                else "No known vulnerabilities detected."
+                            )
                             render_html(
-                                '<div class="rs-panel" style="color:var(--text-secondary);font-size:13px;">No known vulnerabilities detected.</div>'
+                                f'<div class="rs-panel" style="color:var(--text-secondary);font-size:13px;">{msg}</div>'
                             )
                     finally:
                         shutil.rmtree(repo_path, ignore_errors=True)
