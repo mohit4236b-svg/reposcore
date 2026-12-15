@@ -52,20 +52,21 @@ def generate_shields_io_badge_url(score: float, label: str = "reposcore") -> str
     Returns:
         shields.io badge URL
     """
-    if score >= 90:
+    rounded_score = round(score)
+    if rounded_score >= 90:
         color = "brightgreen"
-    elif score >= 80:
+    elif rounded_score >= 80:
         color = "green"
-    elif score >= 70:
+    elif rounded_score >= 70:
         color = "yellowgreen"
-    elif score >= 60:
+    elif rounded_score >= 60:
         color = "yellow"
-    elif score >= 50:
+    elif rounded_score >= 50:
         color = "orange"
     else:
         color = "red"
     
-    return f"https://img.shields.io/badge/{label}-{score:.0f}%25-{color}.svg"
+    return f"https://img.shields.io/badge/{label}-{rounded_score}%25-{color}.svg"
 
 
 def get_tier_from_score(score: float) -> Dict[str, str]:

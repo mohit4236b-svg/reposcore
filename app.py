@@ -363,6 +363,10 @@ def run_analysis(target_repo: str, threshold_val: float) -> None:
             status.update(label="Fetch failed", state="error")
             st.error(str(e))
             return
+        except Exception as e:
+            status.update(label="Fetch failed", state="error")
+            st.error(f"Unexpected error fetching repository data: {e}")
+            return
 
         st.write("Running Random Forest & SHAP...")
         topics = features["topics"]
@@ -1095,9 +1099,14 @@ if st.session_state.prediction_data is not None:
         try:
             from badge_generator import generate_shields_io_badge_url
 
-            badge_score = heuristic_result.get("total_score", probability * 100) if heuristic_result else probability * 100
+            badge_score = probability * 100
             badge_url = generate_shields_io_badge_url(badge_score)
-            render_html('<div class="rs-panel" style="margin-top:0.75rem;"><div class="rs-panel-title">README Badge</div></div>')
+            render_html(
+                f'<div class="rs-panel" style="margin-top:0.75rem;">'
+                f'<div class="rs-panel-title">README Badge</div>'
+                f'<div style="margin-top:0.5rem;"><img src="{_esc(badge_url)}" alt="RepoScore" style="height:22px;display:block;" /></div>'
+                f'</div>'
+            )
             st.code(f"![RepoScore]({badge_url})", language="markdown")
         except Exception:
             pass
