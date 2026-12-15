@@ -66,7 +66,7 @@ def generate_shields_io_badge_url(score: float, label: str = "reposcore") -> str
     else:
         color = "red"
     
-    return f"https://img.shields.io/badge/{label}-{rounded_score}%25-{color}.svg"
+    return f"https://img.shields.io/static/v1?label={label}&message={rounded_score}/100&color={color}"
 
 
 def get_tier_from_score(score: float) -> Dict[str, str]:
